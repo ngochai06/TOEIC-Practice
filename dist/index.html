@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Luyện TOEIC Speaking và Writing có canh giờ, ghi âm và xem lại bài làm.">
+  <meta name="theme-color" content="#f4f7fa">
+  <title>TOEIC Practice Room</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="TOEIC Practice Room">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>Practice Room<span class="brand-subtitle">TOEIC SPEAKING &amp; WRITING</span></span>
+      </a>
+      <button type="button" class="button subtle" id="open-history">Bài đã lưu <span id="history-count" class="count" hidden></span></button>
+    </div>
+  </header>
+  <main class="container">
+    <section id="practice-view" aria-labelledby="practice-heading">
+      <div class="intro">
+        <h1 id="practice-heading" tabindex="-1">Phòng luyện TOEIC</h1>
+        <p>Chọn một dạng bài, làm trong thời gian quy định và xem lại bài đã lưu.</p>
+      </div>
+
+      <div class="skill-picker" role="group" aria-label="Kỹ năng luyện tập">
+        <button type="button" class="skill" data-mode="speaking" aria-pressed="true">
+          <span class="skill-glyph" aria-hidden="true">S</span>
+          <span><strong>Speaking</strong><small>Nêu ý kiến · 45 giây chuẩn bị + 60 giây nói</small></span>
+        </button>
+        <button type="button" class="skill" data-mode="writing" aria-pressed="false">
+          <span class="skill-glyph" aria-hidden="true">W</span>
+          <span><strong>Writing</strong><small>Trả lời email · 10 phút</small></span>
+        </button>
+      </div>
+
+      <div class="workspace">
+        <article class="card prompt-card" aria-labelledby="prompt-title">
+          <div class="card-top">
+            <div>
+              <p class="overline" id="task-name"></p>
+              <h2 id="prompt-title" lang="en"></h2>
+            </div>
+            <label class="prompt-selector" for="prompt-select">
+              <span class="sr-only">Chọn đề</span>
+              <select id="prompt-select"></select>
+            </label>
+          </div>
+          <div id="prompt-body" class="prompt-body" lang="en"></div>
+          <div id="speaking-area" class="response-box">
+            <p id="speaking-note">Bật mic khi bắt đầu. Bạn có thể nghe lại bản ghi trước khi lưu bài.</p>
+            <audio id="recording-preview" controls preload="metadata" aria-label="Nghe thử bản ghi âm" hidden></audio>
+          </div>
+          <div id="writing-area" class="response-box" hidden>
+            <label for="writing-response">Bài viết của bạn</label>
+            <textarea id="writing-response" lang="en" placeholder="Bắt đầu làm bài để viết câu trả lời…" maxlength="12000" disabled></textarea>
+            <p id="word-count" class="word-count">0 từ</p>
+          </div>
+        </article>
+
+        <aside class="timer-card" aria-labelledby="timer-heading">
+          <p class="overline" id="timer-heading">Đồng hồ luyện tập</p>
+          <p id="phase-label" class="phase" role="status"></p>
+          <p id="timer" class="timer" role="timer" aria-label="Thời gian còn lại">00:45</p>
+          <progress id="timer-progress" value="45" max="45" aria-label="Tiến độ thời gian"></progress>
+          <p id="timer-hint" class="timer-hint"></p>
+          <div class="timer-actions">
+            <button type="button" class="button primary" id="main-action">Bắt đầu Speaking</button>
+            <button type="button" class="button quiet" id="reset-action" hidden>Làm lại</button>
+          </div>
+          <p id="practice-message" class="timer-message" role="status"></p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="history-view" aria-labelledby="history-heading" hidden>
+      <div class="intro history-heading">
+        <div>
+          <h1 id="history-heading" tabindex="-1">Bài đã lưu</h1>
+          <p>Bản ghi và bài viết được lưu trên trình duyệt hiện tại.</p>
+        </div>
+        <button type="button" class="button subtle" id="open-practice">Về phòng luyện</button>
+      </div>
+      <div class="history-toolbar" role="group" aria-label="Lọc bài đã lưu">
+        <button type="button" data-filter="all" aria-pressed="true">Tất cả</button>
+        <button type="button" data-filter="speaking" aria-pressed="false">Speaking</button>
+        <button type="button" data-filter="writing" aria-pressed="false">Writing</button>
+      </div>
+      <p id="history-message" class="history-message" role="status"></p>
+      <div id="history-list" class="history-list"></div>
+    </section>
+  </main>
+  <footer class="footer">Luyện tập cá nhân · Đề tự soạn theo cấu trúc TOEIC</footer>
+</body>
+</html>
