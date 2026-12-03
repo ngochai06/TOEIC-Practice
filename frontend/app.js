@@ -59,6 +59,7 @@ function fillPrompt(container, prompt) {
 }
 
 function renderPrompt() {
+  $("#hint-link").href = "./study.html?hint=" + encodeURIComponent(selectedPrompt.id) + "#tutor";
   $("#task-name").textContent = modeLabels[mode] + " · " + tasks[mode];
   $("#prompt-title").textContent = selectedPrompt.title;
   fillPrompt($("#prompt-body"), selectedPrompt);
@@ -325,7 +326,9 @@ function makeHistoryItem(attempt) {
   body.lang = "en";
   fillPrompt(body, attempt.prompt);
   savedPrompt.append(node("summary", "Xem đề bài"), body);
-  panel.append(savedPrompt);
+  const review = node("a", "Mở bài với gia sư AI");
+  review.href = "./study.html?attempt=" + encodeURIComponent(attempt.id) + "#tutor";
+  panel.append(savedPrompt, review);
   return panel;
 }
 
@@ -410,5 +413,16 @@ for (const button of filterButtons) {
   });
 }
 
-setMode("speaking");
+$("#study-nav").addEventListener("click", event => {
+  if (["saving", "finishing", "permission"].includes(phase) || !okToDiscard()) event.preventDefault();
+});
+const params = new URLSearchParams(location.search);
+const requested = params.get("prompt");
+const initialMode = prompts.writing.some(item => item.id === requested) ? "writing" : "speaking";
+setMode(initialMode);
+if (prompts[initialMode].some(item => item.id === requested)) {
+  select.value = requested;
+  select.dispatchEvent(new Event("change"));
+}
+if (params.get("view") === "history") openHistory();
 refreshHistory();

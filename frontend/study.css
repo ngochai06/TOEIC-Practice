@@ -1,0 +1,33 @@
+.topbar-inner {flex-wrap:wrap; gap:.6rem}
+.topbar-inner nav,.actions,.study-nav {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+a.button {display:inline-flex; align-items:center;text-decoration:none}
+.study-nav {border-bottom:1px solid var(--line);margin:0 0 1.3rem}
+.study-nav a {padding:.7rem .85rem;text-decoration:none;font-weight:650;color:var(--muted);border-bottom:3px solid transparent}
+.study-nav a[aria-current] {color:var(--accent-dark);border-color:var(--accent)}
+.columns {display:grid;grid-template-columns:minmax(0,1.75fr) minmax(15rem,1fr);gap:1.2rem;align-items:start}
+[hidden] {display:none!important}
+.panel,.side {padding:clamp(1.15rem,3vw,2rem);min-width:0}
+.side {background:var(--navy);color:#f2f8fb;border-radius:var(--radius)}
+.side .overline,.side a {color:#9ce3ce}
+.side h2,.panel h3 {margin:.4rem 0}
+.panel label {display:block;font-weight:650;margin:.9rem 0 .35rem}
+.panel select,.panel textarea {width:100%;display:block;margin-top:.3rem}
+.panel textarea {padding:.75rem;border:1px solid var(--line);border-radius:.65rem;resize:vertical;min-height:5.5rem}
+.panel form .button {margin-top:.9rem}
+.flash {padding:clamp(1.3rem,4vw,2.5rem);background:#e3f3ed;border-radius:.85rem;margin:1rem 0}
+.flash h2 {font-size:clamp(1.7rem,4vw,3rem);margin:.65rem 0}
+.flash p {margin-bottom:0}
+.panel .primary {background:var(--accent-dark);color:white}
+#days details {border-bottom:1px solid var(--line);padding:.7rem 0}
+#days summary {font-weight:650;cursor:pointer}
+#days label {display:flex;align-items:baseline;gap:.55rem;font-weight:400}
+#days a,#context-box a,.history-item a,.study-link {color:var(--accent-dark);font-weight:650}
+#plan-bar {width:100%;accent-color:var(--accent)}
+#context-box,.turn {background:#f1f6f8;padding:1rem;border-radius:.8rem;margin:.8rem 0}
+.turn[data-role="user"] {background:#e3f3ed;margin-left:1.5rem}
+.turn p,.feedback,#original,#task-description {white-space:pre-wrap;overflow-wrap:anywhere}
+.turn p {margin:.25rem 0 0}
+#context-box .button {margin-top:.7rem}
+#original audio {max-width:100%}
+#ai-status,#plan-progress,#due-note {color:var(--muted);font-size:.93rem}
+@media(max-width:700px){.columns{grid-template-columns:1fr}.topbar-inner nav .button{min-height:2.25rem;padding:.35rem .6rem}.topbar-inner{padding-block:.45rem}}

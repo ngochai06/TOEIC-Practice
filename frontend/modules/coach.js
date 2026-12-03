@@ -1,0 +1,31 @@
+const english = { expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: [{ type: "text", languages: ["en"] }] };
+export async function provider() {
+  try {
+    const response = await fetch("./api/status");
+    if (response.ok && (await response.json()).configured) return "server";
+  } catch { /* Check the device model when the server is unavailable. */ }
+  try {
+    if (await globalThis.LanguageModel?.availability(english) === "available") return "device";
+  } catch { /* LanguageModel can be unavailable in a restricted browser. */ }
+  return "none";
+}
+export async function ask(engine, action, payload) {
+  if (engine === "device") {
+    const instruction = {
+      hint: "Give a short outline and two useful phrases for this TOEIC task.",
+      review: "Check the response against each task requirement. Quote errors and correct them, explain why, then give an improved version. Assess content and wording only.",
+      chat: "Continue this TOEIC tutoring conversation with a concise answer and one follow-up question."
+    }[action];
+    const session = await LanguageModel.create({ ...english, initialPrompts: [{ role: "system", content: "You are an English-language TOEIC tutor. " + instruction }] });
+    try { return await session.prompt(JSON.stringify(payload)); }
+    finally { session.destroy(); }
+  }
+  const audio = action === "transcribe";
+  const response = await fetch("./api/" + action, {
+    method: "POST", headers: { "Content-Type": audio ? payload.type : "application/json" },
+    body: audio ? payload : JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Yêu cầu AI chưa thành công.");
+  return data.text;
+}
