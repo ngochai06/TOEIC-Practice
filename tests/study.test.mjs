@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { handleApi } from "../backend/api.mjs";
 import { sessions } from "../frontend/modules/roadmap.js";
 import { groups } from "../frontend/data/vocabulary.js";
-const key = { OPENAI_API_KEY: "test-only" };
+const key = { GROQ_API_KEY: "test-only" };
 const post = (action, body, headers = {}) => new Request("https://practice.test/api/" + action, {
   method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body)
 });
@@ -28,7 +28,8 @@ test("hint, review and multi-turn chat retain task context", async () => {
     chat: { messages: [{ role: "user", content: "Role play" }, { role: "assistant", content: "Hello!" }, { role: "user", content: "What time?" }] }
   })) {
     const result = await handleApi(post(route, input), key, async (url, init) => {
-      assert.ok(url.endsWith("/chat/completions"));
+      assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+      assert.equal(JSON.parse(init.body).model, "openai/gpt-oss-120b");
       assert.equal(init.headers.Authorization, "Bearer test-only");
       const msgs = JSON.parse(init.body).messages;
       assert.equal(msgs[0].role, "system");
@@ -42,10 +43,23 @@ test("hint, review and multi-turn chat retain task context", async () => {
 test("recorded audio reaches the transcription adapter and quota errors are surfaced", async () => {
   const req = new Request("https://practice.test/api/transcribe", { method:"POST", body:new Blob(["sample"], { type:"audio/webm;codecs=opus" }) });
   const result = await handleApi(req, key, async (url, init) => {
-    assert.ok(url.endsWith("/audio/transcriptions"));
+    assert.equal(url, "https://api.groq.com/openai/v1/audio/transcriptions");
+    assert.equal(init.body.get("model"), "whisper-large-v3-turbo");
+    assert.equal(init.body.get("language"), "en");
+    assert.equal(init.headers.Authorization, "Bearer test-only");
     assert.equal(init.body.get("file").name, "attempt.webm");
     return Response.json({ text:"Hello!" });
   });
   assert.equal((await result.json()).text, "Hello!");
   assert.equal((await handleApi(post("hint", { task: "Email" }), key, async () => new Response(null, {status:429}))).status, 429);
+});
+
+test("only Groq credentials enable the server tutor; key values stay private", async () => {
+  const status = env => handleApi(new Request("https://practice.test/api/status"), env);
+  assert.deepEqual(await (await status(key)).json(), { configured: true });
+  assert.deepEqual(await (await status({ OPENAI_API_KEY: "old", GROQ_API_KEY: " " })).json(), { configured: false });
+  const rejected = await handleApi(post("hint", { task: "Reply to the client" }), key,
+    async () => new Response("sensitive upstream text", { status: 401 }));
+  assert.equal(rejected.status, 502);
+  assert.match((await rejected.json()).error, /GROQ_API_KEY/);
 });

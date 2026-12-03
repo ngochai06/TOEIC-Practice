@@ -13,9 +13,9 @@ export async function initTutor() {
   chatButton.disabled = analyze.disabled = true;
   const engine = await provider();
   byId("ai-status").textContent = {
-    server: "AI trực tuyến · Nội dung bạn gửi sẽ được OpenAI xử lý.",
+    server: "Gia sư GroqCloud · Groq xử lý các tin nhắn, bài viết hoặc bản ghi bạn chọn gửi.",
     device: "AI trên thiết bị · Hãy trao đổi bằng tiếng Anh.",
-    none: "Gia sư chưa kết nối. Để bật AI, chủ website cần đặt OPENAI_API_KEY trong cấu hình máy chủ."
+    none: "Gia sư chưa kết nối. Để bật AI, chủ website cần đặt GROQ_API_KEY trong cấu hình máy chủ."
   }[engine];
   let attempt;
   let prompt;
@@ -29,6 +29,9 @@ export async function initTutor() {
   const transcript = element("textarea");
   transcript.maxLength = 12000;
   transcript.setAttribute("aria-label","Bản chép lời tiếng Anh");
+  const transcribeButton = element("button", "Chép lời bằng Groq");
+  transcribeButton.type = "button";
+  transcribeButton.className = "button subtle";
   if (prompt) {
     box.hidden = false;
     byId("context-title").textContent = prompt.title;
@@ -46,6 +49,7 @@ export async function initTutor() {
         transcript.value = attempt.transcript || "";
         transcript.placeholder = "Nhập bản chép lời hoặc để máy chủ chép bản ghi khi gửi.";
         byId("original").append(element("p","Bản chép lời có thể chỉnh sửa trước khi gửi lại."), transcript);
+        if (engine === "server") byId("original").append(transcribeButton);
         byId("original-box").open = true;
         analyze.textContent = engine === "server" ? "Gửi bản chép lời hoặc bản ghi để nhận góp ý" : "Góp ý trên bản chép lời";
       } else byId("original").textContent = attempt.text;
@@ -65,6 +69,7 @@ export async function initTutor() {
   function lock(busy) {
     analyze.disabled = chatButton.disabled = byId("question").disabled = busy || engine === "none";
     transcript.disabled = busy;
+    transcribeButton.disabled = busy || Boolean(transcript.value.trim());
   }
   async function run(job) {
     lock(true);
@@ -73,16 +78,22 @@ export async function initTutor() {
     catch (error) { message.textContent = error.message || "Kết nối bị gián đoạn. Hãy thử lại."; }
     finally { lock(false); }
   }
+  async function transcribeRecording() {
+    const text = await ask(engine, "transcribe", attempt.audio);
+    transcript.value = text;
+    attempt.transcript = text;
+    await saveAttempt(attempt);
+    return text;
+  }
+  transcript.oninput = () => { transcribeButton.disabled = Boolean(transcript.value.trim()); };
+  transcribeButton.onclick = () => run(transcribeRecording);
   analyze.onclick = () => run(async () => {
     let answer = attempt?.text;
     if (attempt?.mode === "speaking") {
       answer = transcript.value.trim();
       if (!answer) {
         if (engine !== "server") throw new Error("Nhập bản chép lời tiếng Anh để gia sư trên thiết bị sửa bài.");
-        answer = await ask(engine, "transcribe", attempt.audio);
-        transcript.value = answer;
-        attempt.transcript = answer;
-        await saveAttempt(attempt);
+        answer = await transcribeRecording();
       }
     }
     const feedback = await ask(engine, attempt ? "review" : "hint", { task, answer });

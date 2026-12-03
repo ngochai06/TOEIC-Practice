@@ -6,12 +6,25 @@ Phòng luyện Speaking & Writing có đồng hồ, ghi âm, lịch sử bài, g
 
 Dùng Node.js 22.9 trở lên. Mở terminal tại thư mục project và chạy `npm start`. Mở <http://127.0.0.1:4173>. Project dùng các API tích hợp trong Node và trình duyệt. Chạy `npm test` để kiểm tra các tuyến AI và logic tạo lịch, hoặc `npm run build` để tạo Worker triển khai.
 
-## Kết nối gia sư
+## Kết nối GroqCloud
 
-1. Trên máy cá nhân, sao chép `.env.example` thành `.env`. Điền khóa API vào `OPENAI_API_KEY`, rồi khởi động lại máy chủ. Có thể thay model qua `OPENAI_MODEL` và `OPENAI_TRANSCRIBE_MODEL`.
-2. Trên Sites, đặt `OPENAI_API_KEY` dưới dạng secret trong môi trường runtime của site, sau đó áp dụng cấu hình cho bản triển khai. Khóa chỉ được đọc ở backend. Cần tài khoản API có hạn mức cho model đã chọn.
-3. Vào **Sổ luyện tập → Gia sư AI** để trò chuyện. Bấm **Gợi ý từ gia sư** ở một đề hoặc mở **Bài đã lưu** và chọn **Mở bài với gia sư AI**. Bản ghi được gửi để chép lời khi bạn yêu cầu góp ý và chưa nhập bản chép lời. Có thể chỉnh lại lời chép rồi yêu cầu nhận xét lần nữa.
-4. Nếu máy chủ chưa có khóa và trình duyệt có sẵn mô hình tương thích với Chrome Prompt API, gia sư dùng mô hình trên thiết bị bằng tiếng Anh. Ở chế độ này, nhập bản chép lời khi cần sửa bài nói. Trình duyệt khác vẫn dùng được phòng luyện, từ vựng và kế hoạch.
+Tạo khóa cho project cá nhân trên [Groq Console](https://console.groq.com/keys). Chọn gói Free và xem hạn mức của tài khoản trong [Groq Console Limits](https://console.groq.com/settings/limits). Chat, gợi ý và sửa Writing dùng `openai/gpt-oss-120b`. Speaking dùng `whisper-large-v3-turbo` để chép tiếng Anh.
+
+### Chạy trên máy
+
+1. Mở PowerShell ở thư mục project. Chạy `if (!(Test-Path .env)) { Copy-Item .env.example .env }`, sau đó `notepad .env`.
+2. Dán khóa sau dấu bằng trong dòng `GROQ_API_KEY=` và lưu tệp. Tệp `.env` đã được Git bỏ qua. Hai biến tùy chọn `GROQ_CHAT_MODEL` và `GROQ_TRANSCRIBE_MODEL` cho phép đổi model.
+3. Khởi động lại bằng `npm start`. Mở [Gia sư AI trên máy](http://127.0.0.1:4173/study.html#tutor) và gửi một tin nhắn để kiểm tra.
+
+### Dùng website đã triển khai
+
+Cấu hình biến môi trường runtime của Site TOEIC với tên `GROQ_API_KEY`, lưu giá trị dưới dạng **secret**, rồi triển khai lại phiên bản đã lưu để áp dụng. Nếu đang làm việc trong Codex, bạn có thể điền khóa vào tệp `.env` trên máy và yêu cầu Codex chuyển biến đó thành secret của Site rồi triển khai lại. Chỉ lưu khóa tại máy chủ hoặc trong tệp `.env` riêng.
+
+### Dùng gia sư
+
+- Mở **Sổ luyện tập → Gia sư AI** để chat. Vào **Bài đã lưu → Mở bài với gia sư AI** để sửa Writing theo đề gốc.
+- Với bài Speaking đã lưu, chọn **Chép lời bằng Groq** để gửi âm thanh và lưu bản chép. Đọc hoặc sửa lời chép rồi gửi nhận xét. Khi đã có lời chép, lần gửi nhận xét dùng văn bản. Bạn cũng có thể yêu cầu góp ý ngay để web tự chép lời trước.
+- Nếu chưa cấu hình Groq và trình duyệt đã có mô hình tương thích với Chrome Prompt API, gia sư trên thiết bị dùng tiếng Anh và nhận bản chép do bạn nhập.
 
 ## Cấu trúc thư mục
 
