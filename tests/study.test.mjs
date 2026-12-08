@@ -2,7 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { handleApi } from "../backend/api.mjs";
 import { sessions } from "../frontend/modules/roadmap.js";
-import { groups } from "../frontend/data/vocabulary.js";
+import { groups, vocabulary, vocabularyDecks } from "../frontend/data/vocabulary.js";
+import { translationExercises } from "../frontend/modules/translation.js";
+import { transcriptIncludes } from "../frontend/modules/speaking.js";
+import { clozeExercises } from "../frontend/data/cloze.js";
+import { miniTests } from "../frontend/data/mini-tests.js";
+import { dailySession, guidedLessons, guidedVocabulary, speakingGuides } from "../frontend/data/guided-lessons.js";
+import { pronunciations } from "../frontend/data/pronunciations.js";
+import { vocabularyForPrompt } from "../frontend/data/prompt-vocabulary.js";
+import { practiceFormats, promptKind, prompts } from "../frontend/prompts.js";
+import { dictationDifference, sameEnglishWords } from "../frontend/modules/english-answer.js";
+import { formatClock, remainingSeconds } from "../frontend/modules/clock.js";
 const key = { GROQ_API_KEY: "test-only" };
 const post = (action, body, headers = {}) => new Request("https://practice.test/api/" + action, {
   method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body)
@@ -16,6 +26,96 @@ test("roadmaps span the selected weeks, rotate prompts and favor the chosen skil
   assert.ok(days.filter(d => d.tasks[1].href.includes("=w")).length > 7);
   const deckIds = new Set(groups.map(g => g.id));
   for (const day of days) assert.ok(deckIds.has(new URL(day.tasks[0].href, "https://practice.test").searchParams.get("deck")));
+});
+test("vocabulary and translation preserve distinct progress keys across decks", () => {
+  assert.equal(new Set(vocabularyDecks.map(deck => deck.id)).size, vocabularyDecks.length);
+  assert.equal(new Set(vocabulary.map(card => card.term)).size, vocabulary.length);
+  for (const deck of vocabularyDecks.filter(deck => !groups.includes(deck))) {
+    const exercises = translationExercises.filter(item => item.deckId === deck.id);
+    assert.ok(exercises.length >= 6, deck.id);
+    assert.ok(exercises.every(item => item.example.trim() && item.exampleVi.trim()));
+  }
+});
+test("flashcards and suggested vocabulary have US IPA and Vietnamese meanings", () => {
+  assert.ok(Object.keys(pronunciations).every(term => vocabulary.some(item => item.term === term)));
+  assert.ok(vocabulary.every(item => item.ipa?.trim() && item.meaning.trim()));
+  for (const prompt of Object.values(prompts).flat()) {
+    const suggestions = vocabularyForPrompt(prompt.id);
+    assert.ok(suggestions.length > 0);
+    assert.ok(suggestions.every(item => item?.ipa && item.meaning));
+  }
+});
+test("every prompt has a resolvable format and task-appropriate time", () => {
+  const ids = Object.values(prompts).flat().map(prompt => prompt.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const [mode, pool] of Object.entries(prompts)) {
+    for (const kind of Object.keys(practiceFormats[mode])) {
+      assert.ok(pool.some(prompt => promptKind(mode, prompt) === kind));
+    }
+    for (const prompt of pool) {
+      const timing = practiceFormats[mode][promptKind(mode, prompt)];
+      assert.ok(timing?.respond > 0);
+      if (mode === "speaking") assert.ok(timing.prepare > 0 && prompt.question);
+      if (promptKind(mode, prompt) === "email") assert.ok(prompt.sender && prompt.subject && prompt.message);
+    }
+  }
+  assert.equal(practiceFormats.writing.email.respond, 600);
+  assert.equal(practiceFormats.writing.essay.respond, 1800);
+});
+test("daily words lead to real email and speaking tasks and follow the calendar", () => {
+  for (let offset = 0; offset < guidedLessons.length; offset++) {
+    const morning = dailySession(new Date(2026, 11, 7 + offset, 8));
+    const evening = dailySession(new Date(2026, 11, 7 + offset, 23));
+    assert.equal(morning.lesson.id, guidedLessons[offset].id);
+    assert.equal(evening.date, morning.date);
+    assert.equal(evening.lesson.id, morning.lesson.id);
+    assert.equal(new Set(morning.words.map(word => word.term)).size, 6);
+    assert.ok(morning.words.every(word => word.ipa && word.meaning && word.usage && word.usageExample));
+    assert.ok(prompts.writing.some(prompt => prompt.id === morning.lesson.email.promptId && promptKind("writing", prompt) === "email"));
+    const speaking = morning.lesson.speaking;
+    assert.ok(speakingGuides[speaking.type]);
+    assert.ok(prompts.speaking.some(prompt => prompt.id === speaking.promptId && prompt.kind === speaking.type));
+  }
+  assert.equal(dailySession(new Date(2026, 11, 11)).lesson.id, guidedLessons[0].id);
+  assert.ok(Object.values(speakingGuides).every(guide =>
+    guide.checks.length > 1 && guidedVocabulary(guide.vocabulary).every(item => item.term && item.ipa)));
+});
+test("transcript comparison matches the phrase across punctuation and word boundaries", () => {
+  assert.ok(transcriptIncludes("I need a ROUND–TRIP ticket, please.", "round-trip ticket"));
+  assert.ok(transcriptIncludes("The job opening. The job opening.", "job opening"));
+  assert.equal(transcriptIncludes("He quietly downloaded it.", "load"), false);
+  assert.equal(transcriptIncludes("We can issue a full refund.", "issue a refund"), false);
+});
+test("each cloze blanks the full term in context and restores the original sentence", () => {
+  assert.equal(clozeExercises.length, vocabulary.length);
+  for (const exercise of clozeExercises) {
+    assert.equal(exercise.prompt.split("____").length, 2);
+    assert.equal(exercise.prompt.replace("____", exercise.answer), exercise.example);
+  }
+  assert.equal(clozeExercises.find(item => item.term === "travel expense").answer, "travel expenses");
+  assert.ok(sameEnglishWords("  Are   STACKED on!", "are stacked on"));
+  assert.equal(sameEnglishWords("set the the booth", "set the booth"), false);
+});
+test("dictation identifies omitted, repeated, and reordered words", () => {
+  assert.deepEqual(dictationDifference("We’ll go, now!", "We'll go now."), { missing: [], extra: [] });
+  assert.deepEqual(dictationDifference("Please book a room", "Please book a meeting room"), { missing: ["meeting"], extra: [] });
+  assert.deepEqual(dictationDifference("We need the the receipt", "We need the receipt"), { missing: [], extra: ["the"] });
+  assert.deepEqual(dictationDifference("Please email the quote today", "Please email the invoice today"), { missing: ["invoice"], extra: ["quote"] });
+  const reordered = dictationDifference("today call us", "call us today");
+  assert.deepEqual(reordered, { missing: ["today"], extra: ["today"] });
+});
+test("mini tests provide timed questions and complete model answers", () => {
+  assert.deepEqual(miniTests.map(set => [set.id, set.questions.length]), [["speaking", 5], ["writing", 3], ["speaking-b", 3], ["writing-b", 2]]);
+  assert.ok(miniTests.some(set => set.questions.some(task => task.photo?.alt)));
+  for (const set of miniTests) {
+    assert.ok(["speaking", "writing"].includes(set.mode));
+    for (const task of set.questions) {
+      assert.ok(task.respond > 0 && task.instruction && task.sample && task.checks.length > 1);
+    }
+  }
+  assert.equal(remainingSeconds(6000, 5100), 1);
+  assert.equal(remainingSeconds(6000, 6200), 0);
+  assert.equal(formatClock(105), "01:45");
 });
 test("missing key, cross-origin posts and invalid roles stop before upstream calls", async () => {
   assert.equal((await handleApi(post("hint", {}), {})).status, 503);

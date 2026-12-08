@@ -1,3 +1,7 @@
+import { topics } from "./topics.js";
+import { practiceTopics } from "./practice-topics.js";
+import { pronunciations } from "./pronunciations.js";
+
 export const groups = [
   {
     "id": "s-read",
@@ -208,3 +212,10 @@ export const groups = [
     ]
   }
 ];
+
+export const subjectDecks = [...practiceTopics, ...topics];
+export const vocabularyDecks = [...groups, ...subjectDecks];
+export const vocabulary = vocabularyDecks.flatMap(deck => deck.words.map(([term, meaning, example, exampleVi, ipa]) => ({
+  deckId: deck.id, deckLabel: deck.label, term, ipa: ipa ?? pronunciations[term], meaning, example, exampleVi
+})));
+export const bilingualExamples = vocabulary.filter(item => item.exampleVi);

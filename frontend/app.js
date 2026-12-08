@@ -1,16 +1,19 @@
-import { prompts } from "./prompts.js";
+import { practiceFormats, promptKind, prompts } from "./prompts.js";
+import { vocabularyForPrompt } from "./data/prompt-vocabulary.js";
 import { readAttempts, saveAttempt } from "./storage.js";
+import { formatClock, remainingSeconds } from "./modules/clock.js";
+import { showVocabularyNotes } from "./modules/vocabulary-notes.js";
 
 const $ = selector => document.querySelector(selector);
 const modeButtons = [...document.querySelectorAll("[data-mode]")];
 const filterButtons = [...document.querySelectorAll("[data-filter]")];
 const select = $("#prompt-select");
+const taskSelect = $("#task-select");
+const randomPrompt = $("#random-prompt");
 const writing = $("#writing-response");
 const preview = $("#recording-preview");
 const speakers = new Map();
-const limits = { preparation: 45, speaking: 60, writing: 600 };
 const modeLabels = { speaking: "Speaking", writing: "Writing" };
-const tasks = { speaking: "Express an opinion", writing: "Respond to a written request" };
 const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" });
 
 let mode = "speaking";
@@ -58,22 +61,62 @@ function fillPrompt(container, prompt) {
   container.append(node("p", prompt.instruction));
 }
 
+function modelNotes(prompt) {
+  if (!prompt.sample && !prompt.outline?.length) return null;
+  const details = node("details", undefined, "translation-hint");
+  details.append(node("summary", prompt.sample ? "Xem bài mẫu" : "Xem dàn ý gợi ý"));
+  if (prompt.sample) {
+    const sample = node("p", prompt.sample, "saved-writing");
+    sample.lang = "en";
+    details.append(sample);
+  } else {
+    const list = node("ol");
+    list.append(...prompt.outline.map(point => node("li", point)));
+    details.append(list);
+  }
+  return details;
+}
+
+function phaseDuration(state) {
+  const format = practiceFormats[mode][promptKind(mode, selectedPrompt)];
+  return state === "preparation" ? format.prepare : format.respond;
+}
+
 function renderPrompt() {
   $("#hint-link").href = "./study.html?hint=" + encodeURIComponent(selectedPrompt.id) + "#tutor";
-  $("#task-name").textContent = modeLabels[mode] + " · " + tasks[mode];
+  const kind = promptKind(mode, selectedPrompt);
+  const format = practiceFormats[mode][kind];
+  const guideLink = $("#practice-guide-link");
+  guideLink.hidden = kind === "essay";
+  guideLink.href = mode === "speaking" ? `./study.html#guide-speaking/${kind}` : `./study.html#guide-email/${selectedPrompt.id}`;
+  $("#task-name").textContent = modeLabels[mode] + " · " + format.label;
   $("#prompt-title").textContent = selectedPrompt.title;
   fillPrompt($("#prompt-body"), selectedPrompt);
+  $("#prompt-vocabulary").open = false;
+  showVocabularyNotes($("#prompt-words"), vocabularyForPrompt(selectedPrompt.id));
+  const notes = modelNotes(selectedPrompt);
+  $("#prompt-model").replaceChildren(...(notes ? [notes] : []));
   $("#speaking-area").hidden = mode !== "speaking";
   $("#writing-area").hidden = mode !== "writing";
 }
 
-function setMode(nextMode) {
-  mode = nextMode;
-  selectedPrompt = prompts[mode][0];
-  select.replaceChildren(...prompts[mode].map((prompt, index) => new Option("Đề " + (index + 1), prompt.id)));
-  for (const button of modeButtons) button.setAttribute("aria-pressed", button.dataset.mode === mode);
+function setTask(kind, requestedId) {
+  const choices = prompts[mode].filter(prompt => promptKind(mode, prompt) === kind);
+  selectedPrompt = choices.find(prompt => prompt.id === requestedId) ?? choices[0];
+  taskSelect.value = kind;
+  select.replaceChildren(...choices.map(prompt => new Option(prompt.title, prompt.id)));
+  select.value = selectedPrompt.id;
   renderPrompt();
   resetAttempt();
+}
+
+function setMode(nextMode, requestedId) {
+  mode = nextMode;
+  const kinds = Object.entries(practiceFormats[mode]);
+  taskSelect.replaceChildren(...kinds.map(([id, format]) => new Option(format.label, id)));
+  for (const button of modeButtons) button.setAttribute("aria-pressed", button.dataset.mode === mode);
+  const initial = prompts[mode].find(prompt => prompt.id === requestedId) ?? prompts[mode][0];
+  setTask(promptKind(mode, initial), initial.id);
 }
 
 function notify(message = "", isError = false) {
@@ -92,9 +135,12 @@ function updateControls() {
   $("#reset-action").hidden = phase === "idle";
   $("#reset-action").disabled = busy;
   $("#open-history").disabled = busy;
-  select.disabled = phase !== "idle";
+  taskSelect.disabled = select.disabled = phase !== "idle";
+  randomPrompt.disabled = phase !== "idle" || select.options.length < 2;
   for (const button of modeButtons) button.disabled = phase !== "idle";
   writing.disabled = phase !== "writing";
+  const model = $("#prompt-model");
+  model.hidden = !model.childElementCount || !["review", "saving"].includes(phase);
   if (mode === "speaking") {
     $("#speaking-note").textContent = phase === "review" || phase === "saving"
       ? "Nghe lại bản ghi bên dưới trước khi lưu."
@@ -104,9 +150,7 @@ function updateControls() {
 
 function showClock(seconds, duration) {
   secondsLeft = seconds;
-  const minutesPart = String(Math.floor(seconds / 60)).padStart(2, "0");
-  const secondsPart = String(seconds % 60).padStart(2, "0");
-  $("#timer").textContent = minutesPart + ":" + secondsPart;
+  $("#timer").textContent = formatClock(seconds);
   $("#timer-progress").max = duration;
   $("#timer-progress").value = seconds;
 }
@@ -119,8 +163,8 @@ function stopClock() {
 
 function tick() {
   if (!deadline) return;
-  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-  if (left !== secondsLeft) showClock(left, limits[phase]);
+  const left = remainingSeconds(deadline);
+  if (left !== secondsLeft) showClock(left, phaseDuration(phase));
   if (left > 0) return;
   if (phase === "preparation") startRecording();
   else if (phase === "speaking") finishRecording();
@@ -130,7 +174,7 @@ function tick() {
 function startClock(nextPhase) {
   stopClock();
   phase = nextPhase;
-  const duration = limits[phase];
+  const duration = phaseDuration(phase);
   deadline = Date.now() + duration * 1000;
   showClock(duration, duration);
   updateControls();
@@ -162,7 +206,8 @@ function resetAttempt() {
   writing.value = "";
   updateWordCount();
   phase = "idle";
-  showClock(mode === "speaking" ? limits.preparation : limits.writing, mode === "speaking" ? limits.preparation : limits.writing);
+  const time = phaseDuration(mode === "speaking" ? "preparation" : "writing");
+  showClock(time, time);
   notify();
   updateControls();
 }
@@ -218,7 +263,7 @@ function startRecording() {
       }
       recordedAudio = {
         blob,
-        duration: Math.min(limits.speaking, Math.round((Date.now() - recordingStartedAt) / 1000))
+        duration: Math.min(phaseDuration("speaking"), Math.round((Date.now() - recordingStartedAt) / 1000))
       };
       previewUrl = URL.createObjectURL(blob);
       preview.src = previewUrl;
@@ -250,7 +295,8 @@ function wordCount(text) {
 }
 
 function updateWordCount() {
-  $("#word-count").textContent = wordCount(writing.value) + " từ";
+  const target = mode === "writing" && promptKind(mode, selectedPrompt) === "essay" ? " · Mục tiêu 300 từ" : "";
+  $("#word-count").textContent = wordCount(writing.value) + " từ" + target;
 }
 
 function finishWriting() {
@@ -328,7 +374,10 @@ function makeHistoryItem(attempt) {
   savedPrompt.append(node("summary", "Xem đề bài"), body);
   const review = node("a", "Mở bài với gia sư AI");
   review.href = "./study.html?attempt=" + encodeURIComponent(attempt.id) + "#tutor";
-  panel.append(savedPrompt, review);
+  panel.append(savedPrompt);
+  const notes = modelNotes(attempt.prompt);
+  if (notes) panel.append(notes);
+  panel.append(review);
   return panel;
 }
 
@@ -397,10 +446,12 @@ $(".brand").addEventListener("click", event => {
   event.preventDefault();
   openPractice();
 });
-select.addEventListener("change", () => {
-  selectedPrompt = prompts[mode].find(prompt => prompt.id === select.value);
-  notify();
-  renderPrompt();
+taskSelect.addEventListener("change", () => setTask(taskSelect.value));
+select.addEventListener("change", () => setTask(taskSelect.value, select.value));
+randomPrompt.addEventListener("click", () => {
+  const choices = Array.from(select.options).filter(option => option.value !== selectedPrompt.id);
+  const choice = choices[Math.floor(Math.random() * choices.length)];
+  if (choice) setTask(taskSelect.value, choice.value);
 });
 writing.addEventListener("input", updateWordCount);
 document.addEventListener("visibilitychange", tick);
@@ -419,10 +470,6 @@ $("#study-nav").addEventListener("click", event => {
 const params = new URLSearchParams(location.search);
 const requested = params.get("prompt");
 const initialMode = prompts.writing.some(item => item.id === requested) ? "writing" : "speaking";
-setMode(initialMode);
-if (prompts[initialMode].some(item => item.id === requested)) {
-  select.value = requested;
-  select.dispatchEvent(new Event("change"));
-}
+setMode(initialMode, requested);
 if (params.get("view") === "history") openHistory();
 refreshHistory();

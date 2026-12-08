@@ -1,8 +1,10 @@
 import { byId, element, read, save } from "./common.js";
 import { readAttempts, saveAttempt } from "../storage.js";
 import { prompts } from "../prompts.js";
-import { provider, ask } from "./coach.js";
-export async function initTutor() {
+import { vocabularyForPrompt } from "../data/prompt-vocabulary.js";
+import { ask } from "./coach.js";
+import { showVocabularyNotes } from "./vocabulary-notes.js";
+export async function initTutor(engineStatus) {
   const params = new URLSearchParams(location.search);
   const id = params.get("attempt");
   const hint = params.get("hint");
@@ -11,7 +13,7 @@ export async function initTutor() {
   const analyze = byId("analyze");
   const chatButton = byId("chat-form").querySelector("button");
   chatButton.disabled = analyze.disabled = true;
-  const engine = await provider();
+  const engine = await engineStatus;
   byId("ai-status").textContent = {
     server: "Gia sư GroqCloud · Groq xử lý các tin nhắn, bài viết hoặc bản ghi bạn chọn gửi.",
     device: "AI trên thiết bị · Hãy trao đổi bằng tiếng Anh.",
@@ -36,6 +38,9 @@ export async function initTutor() {
     box.hidden = false;
     byId("context-title").textContent = prompt.title;
     byId("task-description").textContent = task.slice(prompt.title.length).trim();
+    const words = vocabularyForPrompt(prompt.id);
+    byId("tutor-vocabulary").hidden = !words.length;
+    if (words.length) showVocabularyNotes(byId("tutor-words"), words);
     byId("tutor-title").textContent = attempt ? "Sửa bài đã lưu" : "Gợi ý làm bài";
     analyze.textContent = attempt ? "Gửi bài để nhận góp ý" : "Nhận gợi ý cho đề này";
     if (attempt) {

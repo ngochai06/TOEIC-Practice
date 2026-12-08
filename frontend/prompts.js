@@ -1,3 +1,21 @@
+import { extraSpeaking, extraWriting } from "./data/extra-prompts.js";
+
+export const practiceFormats = {
+  speaking: {
+    opinion: { label: "Nêu ý kiến", prepare: 45, respond: 60 },
+    quick: { label: "Trả lời câu hỏi", prepare: 3, respond: 30 },
+    aloud: { label: "Đọc thành tiếng", prepare: 45, respond: 45 }
+  },
+  writing: {
+    email: { label: "Phản hồi email", respond: 600 },
+    essay: { label: "Viết bài luận", respond: 1800 }
+  }
+};
+
+export function promptKind(mode, prompt) {
+  return prompt.kind || (mode === "speaking" ? "opinion" : "email");
+}
+
 export const prompts = {
   speaking: [
     {
@@ -19,7 +37,8 @@ export const prompts = {
       id: "s4", title: "Group assignments",
       question: "Do you prefer working on group assignments in person or online?",
       instruction: "Explain your choice using reasons and examples."
-    }
+    },
+    ...extraSpeaking
   ],
   writing: [
     {
@@ -45,6 +64,7 @@ export const prompts = {
       subject: "Volunteers for the campus fair",
       message: "We need volunteers to welcome visitors and answer questions at the campus fair. Please tell us when you can help and whether you have volunteered before.",
       instruction: "Reply to Mr. Chan. Include your availability, describe one relevant experience, and ask one question about the event."
-    }
+    },
+    ...extraWriting
   ]
 };

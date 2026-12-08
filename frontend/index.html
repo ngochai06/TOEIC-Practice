@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Luyện TOEIC Speaking và Writing có canh giờ, ghi âm và xem lại bài làm.">
-  <meta name="theme-color" content="#f4f7fa">
+  <meta name="theme-color" content="#f7f7fb">
   <title>TOEIC Practice Room</title>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./study.css"><script type="module" src="./app.js"></script>
@@ -16,40 +16,44 @@
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span>Practice Room<span class="brand-subtitle">TOEIC SPEAKING &amp; WRITING</span></span>
       </a>
-      <nav aria-label="Điều hướng"><a class="button subtle" id="study-nav" href="./study.html">Sổ luyện tập</a><button type="button" class="button subtle" id="open-history">Bài đã lưu <span id="history-count" class="count" hidden></span></button></nav>
+      <nav aria-label="Điều hướng"><button type="button" class="button subtle" id="open-history">Bài đã lưu <span id="history-count" class="count" hidden></span></button><a class="button main-link" id="study-nav" href="./study.html">Sổ luyện tập <span aria-hidden="true">↗</span></a></nav>
     </div>
   </header>
   <main class="container">
     <section id="practice-view" aria-labelledby="practice-heading">
-      <div class="intro">
-        <h1 id="practice-heading" tabindex="-1">Phòng luyện TOEIC</h1>
-        <p>Chọn một dạng bài, làm trong thời gian quy định và xem lại bài đã lưu.</p>
+      <div class="intro page-banner">
+        <div><h1 id="practice-heading" tabindex="-1">Phòng luyện TOEIC</h1>
+        <p>Chọn Speaking hoặc Writing để làm bài có bấm giờ.</p>
+        <a class="text-button" href="./study.html#mini">Làm đề mini theo từng dạng <span aria-hidden="true">→</span></a></div>
+        <img src="./assets/study-desk.jpg" alt="" width="1000" height="563">
       </div>
 
       <div class="skill-picker" role="group" aria-label="Kỹ năng luyện tập">
         <button type="button" class="skill" data-mode="speaking" aria-pressed="true">
           <span class="skill-glyph" aria-hidden="true">S</span>
-          <span><strong>Speaking</strong><small>Nêu ý kiến · 45 giây chuẩn bị + 60 giây nói</small></span>
+          <span><strong>Speaking</strong><small>Nêu ý kiến, trả lời câu hỏi và đọc thành tiếng</small></span>
         </button>
         <button type="button" class="skill" data-mode="writing" aria-pressed="false">
           <span class="skill-glyph" aria-hidden="true">W</span>
-          <span><strong>Writing</strong><small>Trả lời email · 10 phút</small></span>
+          <span><strong>Writing</strong><small>Phản hồi email và viết bài luận</small></span>
         </button>
       </div>
 
       <div class="workspace">
         <article class="card prompt-card" aria-labelledby="prompt-title">
-          <div class="card-top">
-            <div>
-              <p class="overline" id="task-name"></p>
-              <h2 id="prompt-title" lang="en"></h2>
-            </div>
-            <label class="prompt-selector" for="prompt-select">
-              <span class="sr-only">Chọn đề</span>
-              <select id="prompt-select"></select>
-            </label>
+          <div class="prompt-controls">
+            <label>Dạng bài<select id="task-select"></select></label>
+            <label>Đề luyện<select id="prompt-select"></select></label>
+            <button class="button subtle" id="random-prompt" type="button">Đề khác</button>
           </div>
-          <a id="hint-link" class="study-link" target="_blank" rel="noopener" href="./study.html#tutor">Gợi ý từ gia sư</a><div id="prompt-body" class="prompt-body" lang="en"></div>
+          <p class="overline" id="task-name"></p>
+          <h2 id="prompt-title" lang="en"></h2>
+          <div id="prompt-body" class="prompt-body" lang="en"></div>
+          <details class="translation-hint" id="prompt-vocabulary"><summary>Từ vựng gợi ý</summary><div id="prompt-words"></div></details>
+          <div class="actions prompt-tutor">
+            <a id="practice-guide-link" class="button subtle" target="_blank" rel="noopener" href="./study.html#guide-speaking">Cách làm bài</a>
+            <a id="hint-link" class="study-link" target="_blank" rel="noopener" href="./study.html#tutor">Gợi ý từ gia sư <span aria-hidden="true">↗</span></a>
+          </div>
           <div id="speaking-area" class="response-box">
             <p id="speaking-note">Bật mic khi bắt đầu. Bạn có thể nghe lại bản ghi trước khi lưu bài.</p>
             <audio id="recording-preview" controls preload="metadata" aria-label="Nghe thử bản ghi âm" hidden></audio>
@@ -59,6 +63,7 @@
             <textarea id="writing-response" lang="en" placeholder="Bắt đầu làm bài để viết câu trả lời…" maxlength="12000" disabled></textarea>
             <p id="word-count" class="word-count">0 từ</p>
           </div>
+          <div id="prompt-model" hidden></div>
         </article>
 
         <aside class="timer-card" aria-labelledby="timer-heading">
