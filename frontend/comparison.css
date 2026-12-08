@@ -1,0 +1,16 @@
+.history-item .attempt-comparison { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.attempt-comparison > label { display: grid; gap: .25rem; width: fit-content; max-width: 100%; margin-block: .8rem; }
+.attempt-comparison select { max-width: 100%; }
+.history-item > .button { display: inline-flex; margin: .6rem .3rem .2rem 1rem; }
+.compare-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.25rem; margin-block: .85rem; }
+.compare-grid h4 { margin: 0; }
+.compare-grid audio { width: 100%; }
+.compare-text { overflow-wrap: anywhere; }
+.compare-text p { margin: 0 0 .45rem; line-height: 1.55; }
+.compare-text mark { border-radius: .16rem; background: var(--accent-soft); color: var(--ink); }
+.compare-label { display: block; font-weight: 650; color: var(--accent-dark); }
+#writing-draft-status:empty { display: none; }
+@media(max-width:600px) {
+  .compare-grid { grid-template-columns: minmax(0,1fr); }
+  .history-item > .button { margin-left: 0; }
+}

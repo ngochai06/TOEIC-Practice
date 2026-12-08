@@ -3,6 +3,7 @@ import { prompts } from "../prompts.js";
 import { byId, element } from "./common.js";
 import { canSpeak, speakEnglish } from "./speech.js";
 import { showVocabularyNotes } from "./vocabulary-notes.js";
+import { suggestedVocabulary } from "./daily-vocabulary.js";
 
 const promptById = new Map(Object.values(prompts).flat().map(prompt => [prompt.id, prompt]));
 const speakingRubric = "https://www.jp.ets.org/pdfs/toeic/toeic-speaking-writing-examinee-handbook.pdf#page=38";
@@ -41,10 +42,12 @@ function stepsBlock(title, steps) {
   return region;
 }
 
-function usageBlock(entries) {
+function usageBlock(prompt, entries) {
   const region = block("Dùng cụm từ trong bài");
   const notes = element("div");
-  showVocabularyNotes(notes, guidedVocabulary(entries));
+  const words = suggestedVocabulary(prompt, guidedVocabulary(entries));
+  region.hidden = !words.length;
+  showVocabularyNotes(notes, words);
   region.append(notes);
   return region;
 }
@@ -130,7 +133,7 @@ export function initGuidedPractice() {
     byId("guide-email-content").replaceChildren(
       scenario,
       stepsBlock("Gợi ý chia 10 phút", emailSteps),
-      usageBlock(material.vocabulary),
+      usageBlock(prompt, material.vocabulary),
       modelBlock("Email mẫu", material.sample, material.annotation),
       correctionBlock(material.correction),
       practiceBlock([
@@ -171,7 +174,7 @@ export function initGuidedPractice() {
     byId("guide-speaking-content").replaceChildren(
       scenario,
       stepsBlock("Cách chuẩn bị và trả lời", format.steps),
-      usageBlock(material.vocabulary),
+      usageBlock(prompt ?? task, material.vocabulary),
       modelBlock(type === "aloud" ? "Bài đọc mẫu" : "Câu trả lời mẫu", sample, material.annotation, true),
       correctionBlock(format.correction),
       practiceBlock(format.checks, prompt ? `./?prompt=${prompt.id}` : "#mini/speaking", prompt ? "Mở đề Speaking có bấm giờ" : "Mở đề mini Speaking A")

@@ -1,4 +1,7 @@
 export const levels = ["A1", "A2", "B1", "B2", "C1"];
+export function fitsLevel(word, level) {
+  return !level || (levels.includes(word.level) && levels.indexOf(word.level) <= levels.indexOf(level));
+}
 export const levelLabels = {
   A1: "Mới bắt đầu · câu và từ cơ bản", A2: "Sơ cấp · giao tiếp quen thuộc",
   B1: "Trung cấp · giải thích và xử lý công việc thường ngày",

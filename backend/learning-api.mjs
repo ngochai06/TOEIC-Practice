@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { levels } from "../frontend/data/levels.js";
 import { readCatalog } from "./catalog.mjs";
 import { assessPlacement, placementQuestions } from "./placement.mjs";
-import { calendarDay, profileFor, saveProfile, todayPlan, updateWord, validDay } from "./study-plan.mjs";
+import { calendarDay, profileFor, saveProfile, todayPlan, updateRecall, updateWord, validDay } from "./study-plan.mjs";
 
 const derive = promisify(scrypt);
 const sessionAge = 30 * 86400;
@@ -147,11 +147,14 @@ export function createLearningApi(db, { now = Date.now, secure = false } = {}) {
         const profile = profileFor(db, user.id);
         if (!profile) return json({ plan: null });
         if (method === "PATCH") {
-          const { term, done, remembered, date } = await readJson(request);
+          const { term, done, remembered, recall, date } = await readJson(request);
           const day = calendarDay(now(), profile.zone);
           if (date !== day) throw new RequestError("Đã sang ngày học mới. Hãy mở lại danh sách hôm nay.", 409);
-          if (typeof term !== "string" || (typeof done !== "boolean" && typeof remembered !== "boolean")) throw new RequestError("Tiến độ từ vựng không hợp lệ.");
-          if (!updateWord(db, user.id, day, term, { done, remembered })) throw new RequestError("Từ này không thuộc nhóm hôm nay.", 404);
+          const validRecall = ["missed", "remembered"].includes(recall) && done === undefined && remembered === undefined;
+          const validWord = recall === undefined && (typeof done === "boolean" || typeof remembered === "boolean");
+          if (typeof term !== "string" || (!validRecall && !validWord)) throw new RequestError("Tiến độ từ vựng không hợp lệ.");
+          const saved = validRecall ? updateRecall(db, user.id, day, term, recall) : updateWord(db, user.id, day, term, { done, remembered });
+          if (!saved) throw new RequestError("Từ này không thuộc nhóm hôm nay hoặc lượt cần ôn.", 404);
         }
         const plan = todayPlan(db, user.id, profile, now());
         const learned = db.prepare("SELECT term FROM learned_words WHERE user_id = ?").all(user.id).map(row => row.term);

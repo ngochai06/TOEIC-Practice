@@ -1,5 +1,7 @@
 import { dailySession } from "../frontend/data/guided-lessons.js";
 import { levels } from "../frontend/data/levels.js";
+import { vocabularyForPrompt } from "../frontend/data/prompt-vocabulary.js";
+import { selectDailyVocabulary } from "../frontend/data/vocabulary-recommendations.js";
 import { themeForDeck } from "../frontend/data/workplace-decks.js";
 import { readCatalog } from "./catalog.mjs";
 
@@ -30,31 +32,24 @@ export function profileFor(db, id) {
 export function saveProfile(db, id, profile, date) {
   db.exec("BEGIN IMMEDIATE");
   try {
+    const previous = profileFor(db, id);
     db.prepare(`INSERT INTO profiles (user_id, level, exam_date, start_date, zone, target, focus) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET level=excluded.level, exam_date=excluded.exam_date,
       zone=excluded.zone, target=excluded.target, focus=excluded.focus`)
       .run(id, profile.level, profile.examDate, date, profile.zone, profile.target, profile.focus);
-    db.prepare(`DELETE FROM study_days WHERE user_id = ? AND day = ? AND NOT EXISTS (
-      SELECT 1 FROM study_words WHERE user_id = ? AND day = ? AND done = 1)`).run(id, date, id, date);
+    const saved = profileFor(db, id);
+    const changed = previous && ["level", "examDate", "zone", "target", "focus"].some(field => previous[field] !== saved[field]);
+    if (changed && db.prepare("SELECT 1 FROM study_days WHERE user_id = ? AND day = ?").get(id, date)) {
+      const catalog = readCatalog(db);
+      generateAssignments(db, id, saved, date, scheduleFor(saved, date), catalog, catalogWords(catalog));
+    }
     db.exec("COMMIT");
+    return saved;
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
   }
-  return profileFor(db, id);
 }
-
-const neighbors = {
-  schedules: ["meetings", "events", "training"], meetings: ["projects", "correspondence", "schedules"],
-  correspondence: ["meetings", "service", "projects"], recruitment: ["training", "workplace-policy"],
-  training: ["recruitment", "technology", "events"], service: ["orders", "shipping", "billing"],
-  orders: ["shipping", "service", "sales"], shipping: ["orders", "service", "billing"],
-  billing: ["sales", "orders", "shipping"], "business-travel": ["schedules", "facilities", "billing"],
-  events: ["catering", "facilities", "training"], facilities: ["events", "technology", "schedules"],
-  projects: ["meetings", "training", "technology"], technology: ["projects", "training", "facilities"],
-  sales: ["orders", "billing", "service"], "workplace-policy": ["recruitment", "training", "schedules"],
-  catering: ["events", "business-travel", "service"]
-};
 
 function chooseTheme(catalog, eligible, profile, day, phase) {
   const byMode = catalog.prompts;
@@ -74,32 +69,16 @@ function chooseTheme(catalog, eligible, profile, day, phase) {
   return { theme: theme.label, themeId: theme.themeId, writing: writing.id, speaking: speaking.id };
 }
 
-function priorityWords(available, themeId, known, day, target) {
-  const related = new Set(neighbors[themeId] ?? []);
-  const isDue = word => (known.get(word.term)?.next_review ?? "9999-99-99") <= day;
-  const rank = (a, b) => levels.indexOf(b.level) - levels.indexOf(a.level);
-  const dueOrder = (a, b) => known.get(a.term).next_review.localeCompare(known.get(b.term).next_review) || rank(a, b);
-  const primary = available.filter(word => word.themeId === themeId);
-  const duePrimary = primary.filter(isDue).sort(dueOrder);
-  const reviewCap = Math.floor(target / 4);
-  const outsideReview = available.filter(word => word.themeId !== themeId && isDue(word)).sort(dueOrder).slice(0, reviewCap);
-  const reserve = new Set(outsideReview.map(word => word.term));
-  const coreSize = target - outsideReview.length;
-  const core = [
-    ...duePrimary.slice(0, reviewCap),
-    ...primary.filter(word => !known.has(word.term)).sort(rank),
-    ...duePrimary.slice(reviewCap),
-    ...primary.filter(word => known.has(word.term) && !isDue(word)).sort(rank)
-  ].slice(0, coreSize);
-  const used = new Set(core.map(word => word.term));
-  const rest = available.filter(word => !used.has(word.term) && !reserve.has(word.term)).sort((a, b) =>
-    Number(related.has(b.themeId)) - Number(related.has(a.themeId)) ||
-    Number(known.has(a.term)) - Number(known.has(b.term)) || rank(a, b));
-  return [...core, ...rest.slice(0, coreSize - core.length), ...outsideReview];
+function reviewSchedule(db, id) {
+  const learned = db.prepare("SELECT term, stage, next_review AS dueOn FROM learned_words WHERE user_id = ?").all(id);
+  const reviews = new Map(learned.map(row => [row.term, row]));
+  for (const row of db.prepare("SELECT term, due_on AS missedOn FROM recall_reviews WHERE user_id = ?").all(id)) {
+    reviews.set(row.term, { ...reviews.get(row.term), ...row });
+  }
+  return reviews;
 }
 
-export function todayPlan(db, id, profile, timestamp) {
-  const day = calendarDay(timestamp, profile.zone);
+function scheduleFor(profile, day) {
   const remaining = Math.max(0, daysBetween(day, profile.examDate));
   const totalDays = Math.max(1, daysBetween(profile.startDate, profile.examDate));
   const progress = 1 - remaining / totalDays;
@@ -111,9 +90,45 @@ export function todayPlan(db, id, profile, timestamp) {
   ];
   const timeline = periods.filter(step => step.from < step.until).map(step => ({ label: step.label, from: addDays(profile.startDate, step.from), to: addDays(profile.startDate, step.until - 1) }));
   const limit = profile.target ?? recommendedTarget(totalDays);
-  const catalog = readCatalog(db);
+  return { remaining, phase, target: limit, timeline };
+}
+
+function catalogWords(catalog) {
   const themesByDeck = new Map(catalog.decks.map(deck => [deck.id, deck.themeId ?? themeForDeck(deck.id)]));
-  const words = new Map(catalog.words.map(word => [word.term, { ...word, themeId: word.themeId ?? themesByDeck.get(word.deckId) }]));
+  return new Map(catalog.words.map(word => [word.term, { ...word, themeId: word.themeId ?? themesByDeck.get(word.deckId) }]));
+}
+
+// The caller holds a write transaction for both the plan and its word list.
+function generateAssignments(db, id, profile, day, { phase, target }, catalog, words) {
+  const completed = db.prepare("SELECT term, position FROM study_words WHERE user_id = ? AND day = ? AND done = 1 ORDER BY position").all(id, day);
+  const completedTerms = new Set(completed.map(row => row.term));
+  const rank = levels.indexOf(profile.level);
+  const eligible = [...words.values()].filter(word => levels.indexOf(word.level) <= rank);
+  const current = chooseTheme(catalog, eligible, profile, day, phase);
+  const modes = profile.focus === "both" ? ["writing", "speaking"] : [profile.focus];
+  const lessonTerms = modes.flatMap(mode => {
+    const prompt = catalog.prompts[mode].find(item => item.id === current[mode]);
+    return vocabularyForPrompt(prompt, { profile, words: eligible }).map(word => word.term);
+  });
+  const selected = selectDailyVocabulary(eligible.filter(word => !completedTerms.has(word.term)), {
+    level: profile.level, themeId: current.themeId, target: Math.max(0, target - completed.length),
+    phase, day, lessonTerms, reviews: reviewSchedule(db, id)
+  });
+  db.prepare(`INSERT INTO study_days (user_id, day, theme, writing, speaking) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, day) DO UPDATE SET theme=excluded.theme, writing=excluded.writing, speaking=excluded.speaking`)
+    .run(id, day, current.theme, current.writing, current.speaking);
+  db.prepare("DELETE FROM study_words WHERE user_id = ? AND day = ? AND done = 0").run(id, day);
+  const position = (completed.at(-1)?.position ?? -1) + 1;
+  const insert = db.prepare("INSERT INTO study_words (user_id, day, term, position, review, reason) VALUES (?, ?, ?, ?, ?, ?)");
+  selected.forEach((word, index) => insert.run(id, day, word.term, position + index, Number(word.review), word.reason));
+  return current;
+}
+
+export function todayPlan(db, id, profile, timestamp) {
+  const day = calendarDay(timestamp, profile.zone);
+  const schedule = scheduleFor(profile, day);
+  const catalog = readCatalog(db);
+  const words = catalogWords(catalog);
   const key = db.prepare("SELECT theme, writing, speaking FROM study_days WHERE user_id = ? AND day = ?");
   let current = key.get(id, day);
   if (!current) {
@@ -121,17 +136,7 @@ export function todayPlan(db, id, profile, timestamp) {
     try {
       current = key.get(id, day);
       if (!current) {
-        const rank = levels.indexOf(profile.level);
-        const eligible = [...words.values()].filter(word => levels.indexOf(word.level) <= rank);
-        const nearby = eligible.filter(word => levels.indexOf(word.level) >= rank - 1);
-        const available = nearby.length >= limit ? nearby : eligible;
-        current = chooseTheme(catalog, available, profile, day, phase);
-        const known = new Map(db.prepare("SELECT term, next_review FROM learned_words WHERE user_id = ?").all(id).map(row => [row.term, row]));
-        const selected = priorityWords(available, current.themeId, known, day, limit);
-        db.prepare("INSERT INTO study_days (user_id, day, theme, writing, speaking) VALUES (?, ?, ?, ?, ?)")
-          .run(id, day, current.theme, current.writing, current.speaking);
-        const insert = db.prepare("INSERT INTO study_words (user_id, day, term, position, review) VALUES (?, ?, ?, ?, ?)");
-        selected.forEach((word, position) => insert.run(id, day, word.term, position, Number(known.has(word.term))));
+        current = generateAssignments(db, id, profile, day, schedule, catalog, words);
       }
       db.exec("COMMIT");
     } catch (error) {
@@ -139,18 +144,22 @@ export function todayPlan(db, id, profile, timestamp) {
       throw error;
     }
   }
-  const themeId = catalog.prompts.writing.find(prompt => prompt.id === current.writing)?.themeId;
-  const assignments = db.prepare("SELECT term, review, done FROM study_words WHERE user_id = ? AND day = ? ORDER BY position").all(id, day)
+  const email = catalog.prompts.writing.find(prompt => prompt.id === current.writing);
+  const themeId = email?.themeId;
+  const assignments = db.prepare("SELECT term, review, reason, done FROM study_words WHERE user_id = ? AND day = ? ORDER BY position").all(id, day)
     .map(row => {
       const word = words.get(row.term);
-      return { ...word, inTheme: !themeId || word.themeId === themeId, review: Boolean(row.review), done: Boolean(row.done) };
+      return { ...word, inTheme: !themeId || word.themeId === themeId, review: Boolean(row.review),
+        reason: row.reason ?? (row.review ? "review" : "new"), done: Boolean(row.done) };
     });
   const summarize = (mode, code) => {
     const { id, title, kind } = catalog.prompts[mode].find(prompt => prompt.id === code);
     return { id, title, kind: kind ?? (mode === "writing" ? "email" : "opinion") };
   };
-  return { date: day, remaining, phase, target: limit, timeline, theme: current.theme, focus: profile.focus, assignments,
-    writing: summarize("writing", current.writing), speaking: summarize("speaking", current.speaking) };
+  const recallDue = db.prepare("SELECT term FROM recall_reviews WHERE user_id = ? AND due_on <= ? ORDER BY due_on, term")
+    .all(id, day).map(row => words.get(row.term)).filter(word => word && levels.indexOf(word.level) <= levels.indexOf(profile.level));
+  return { date: day, ...schedule, level: profile.level, theme: current.theme, focus: profile.focus, assignments, recallDue,
+    writing: { ...email, kind: email?.kind ?? "email" }, speaking: summarize("speaking", current.speaking) };
 }
 
 export function updateWord(db, id, day, term, { done, remembered }) {
@@ -169,6 +178,38 @@ export function updateWord(db, id, day, term, { done, remembered }) {
       db.prepare(`INSERT INTO learned_words (user_id, term, stage, next_review) VALUES (?, ?, ?, ?)
         ON CONFLICT(user_id, term) DO UPDATE SET stage=excluded.stage, next_review=excluded.next_review`)
         .run(id, term, stage, addDays(day, stage ? reviewDays[stage - 1] : 0));
+      if (remembered) db.prepare("DELETE FROM recall_reviews WHERE user_id = ? AND term = ? AND due_on <= ?").run(id, term, day);
+    }
+    // An earlier completion can sit outside the new level or above today's reduced target.
+    if (done === false && row.done) {
+      const profile = profileFor(db, id);
+      const schedule = scheduleFor(profile, day);
+      const count = db.prepare("SELECT COUNT(*) AS n FROM study_words WHERE user_id = ? AND day = ?").get(id, day).n;
+      const level = db.prepare("SELECT json_extract(payload, '$.level') AS level FROM catalog WHERE kind = 'word' AND id = ?").get(term)?.level;
+      if (count > schedule.target || levels.indexOf(level) > levels.indexOf(profile.level)) {
+        const catalog = readCatalog(db);
+        generateAssignments(db, id, profile, day, schedule, catalog, catalogWords(catalog));
+      }
+    }
+    db.exec("COMMIT");
+    return true;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export function updateRecall(db, id, day, term, recall) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const queued = db.prepare("SELECT due_on FROM recall_reviews WHERE user_id = ? AND term = ?").get(id, term);
+    const assigned = db.prepare("SELECT 1 FROM study_words WHERE user_id = ? AND day = ? AND term = ?").get(id, day, term);
+    if (!assigned && !(queued && queued.due_on <= day)) { db.exec("COMMIT"); return false; }
+    if (recall === "missed") {
+      db.prepare(`INSERT INTO recall_reviews (user_id, term, due_on) VALUES (?, ?, ?)
+        ON CONFLICT(user_id, term) DO UPDATE SET due_on=excluded.due_on`).run(id, term, addDays(day, 1));
+    } else if (queued && queued.due_on <= day) {
+      db.prepare("DELETE FROM recall_reviews WHERE user_id = ? AND term = ?").run(id, term);
     }
     db.exec("COMMIT");
     return true;

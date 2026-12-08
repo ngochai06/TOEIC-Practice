@@ -27,5 +27,5 @@ export async function ask(engine, action, payload, { signal } = {}) {
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Yêu cầu AI chưa thành công.");
-  return data.text;
+  return action === "roleplay" ? data.roleplay : data.text;
 }

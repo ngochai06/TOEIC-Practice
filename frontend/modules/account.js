@@ -6,6 +6,63 @@ const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
 const displayDate = new Intl.DateTimeFormat("vi-VN", { timeZone: "UTC", day: "numeric", month: "numeric", year: "numeric" });
 
+export function initAccountMenu() {
+  if (!learning.user) return;
+
+  const email = learning.user.email;
+  const name = email.split("@")[0];
+  const goalLink = byId("account-link");
+  const menu = element("details", undefined, "account-menu");
+  const chip = element("summary", undefined, "account-chip");
+  chip.setAttribute("aria-label", `Tài khoản của ${name}`);
+  const initial = name.match(/[\p{L}\p{N}]/u)?.[0] ?? name[0];
+  const avatar = element("span", initial.toLocaleUpperCase("vi"), "account-avatar");
+  avatar.setAttribute("aria-hidden", "true");
+  chip.append(avatar, element("span", name, "account-name"));
+
+  const panel = element("div", undefined, "account-menu-panel");
+  const logout = element("button", "Đăng xuất");
+  logout.type = "button";
+  logout.id = "account-logout";
+  const status = element("p", undefined, "account-menu-status");
+  status.setAttribute("role", "status");
+  goalLink.replaceWith(menu);
+  goalLink.textContent = "Mục tiêu học tập";
+  goalLink.className = "account-menu-action";
+  logout.className = "account-menu-action";
+  panel.append(element("p", email, "account-menu-email"), goalLink, logout, status);
+  menu.append(chip, panel);
+
+  const navLabel = byId("account-nav-label");
+  if (navLabel) {
+    navLabel.textContent = "Mục tiêu học tập";
+    byId("account-heading").textContent = "Mục tiêu học tập";
+  }
+  goalLink.addEventListener("click", () => { menu.open = false; });
+  logout.addEventListener("click", async () => {
+    logout.disabled = true;
+    status.textContent = "Đang đăng xuất…";
+    try {
+      await learningRequest("logout", "POST", {});
+      location.reload();
+    } catch (error) {
+      status.textContent = error.message || "Chưa đăng xuất được. Hãy thử lại.";
+      logout.disabled = false;
+    }
+  });
+  function closeOutside(event) {
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+  }
+  document.addEventListener("click", closeOutside);
+  document.addEventListener("focusin", closeOutside);
+  menu.addEventListener("keydown", event => {
+    if (event.key === "Escape" && menu.open) {
+      menu.open = false;
+      chip.focus();
+    }
+  });
+}
+
 export function initAccount() {
   const auth = byId("account-auth");
   const profile = byId("account-profile");
@@ -43,7 +100,6 @@ export function initAccount() {
   };
   if (!learning.user) return;
 
-  byId("account-identity").textContent = learning.user.email;
   level.replaceChildren(new Option("Chọn trình độ", ""), ...levels.map(value => new Option(`${value} · ${levelLabels[value]}`, value)));
   const parts = Object.fromEntries(localDate.formatToParts(Date.now()).map(part => [part.type, part.value]));
   exam.min = `${parts.year}-${parts.month}-${parts.day}`;
@@ -78,11 +134,6 @@ export function initAccount() {
   }
   renderPlan();
   window.addEventListener("learning-plan", renderPlan);
-
-  byId("account-logout").onclick = event => run(event.currentTarget.parentElement, async () => {
-    await learningRequest("logout", "POST", {});
-    location.reload();
-  });
 
   profile.onsubmit = event => {
     event.preventDefault();

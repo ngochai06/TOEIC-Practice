@@ -1,9 +1,12 @@
 import { practiceFormats, promptKind, prompts } from "./prompts.js";
-import { vocabularyForPrompt } from "./data/prompt-vocabulary.js";
+import { suggestedVocabulary } from "./modules/daily-vocabulary.js";
 import { readAttempts, saveAttempt } from "./storage.js";
 import { formatClock, remainingSeconds } from "./modules/clock.js";
 import { initPronunciation } from "./modules/pronunciation.js";
 import { showVocabularyNotes } from "./modules/vocabulary-notes.js";
+import { readWritingDraft, removeWritingDraft, writeWritingDraft } from "./modules/writing-drafts.js";
+import { comparisonPanel, sameExercise } from "./modules/attempt-comparison.js";
+import { captureWritingMistakes } from "./modules/notebook-data.js";
 
 const $ = selector => document.querySelector(selector);
 const modeButtons = [...document.querySelectorAll("[data-mode]")];
@@ -12,6 +15,7 @@ const select = $("#prompt-select");
 const taskSelect = $("#task-select");
 const randomPrompt = $("#random-prompt");
 const writing = $("#writing-response");
+const draftStatus = $("#writing-draft-status");
 const preview = $("#recording-preview");
 const pronunciation = initPronunciation($("#speaking-pronunciation"), preview);
 const speakers = new Map();
@@ -32,6 +36,9 @@ let previewUrl;
 let history = [];
 let historyFilter = "all";
 let historyRequest = 0;
+let draft = null;
+let draftProblem = false;
+let approvedNavigation = false;
 
 const states = {
   idle: ["Sẵn sàng", "Bắt đầu", "Đồng hồ bắt đầu khi bạn sẵn sàng."],
@@ -84,6 +91,15 @@ function phaseDuration(state) {
   return state === "preparation" ? format.prepare : format.respond;
 }
 
+function updatePracticeRoute({ resume = false, view } = {}) {
+  const url = new URL(location.href);
+  url.searchParams.set("prompt", selectedPrompt.id);
+  for (const key of ["mode", "start", "resume", "view"]) url.searchParams.delete(key);
+  if (resume) url.searchParams.set("resume", "1");
+  if (view) url.searchParams.set("view", view);
+  window.history.replaceState(null, "", url);
+}
+
 function renderPrompt() {
   $("#hint-link").href = "./study.html?hint=" + encodeURIComponent(selectedPrompt.id) + "#tutor";
   const kind = promptKind(mode, selectedPrompt);
@@ -96,7 +112,9 @@ function renderPrompt() {
   $("#prompt-title").textContent = selectedPrompt.title;
   fillPrompt($("#prompt-body"), selectedPrompt);
   $("#prompt-vocabulary").open = false;
-  showVocabularyNotes($("#prompt-words"), vocabularyForPrompt(selectedPrompt.id));
+  const suggestions = suggestedVocabulary(selectedPrompt);
+  $("#prompt-vocabulary").hidden = !suggestions.length;
+  showVocabularyNotes($("#prompt-words"), suggestions);
   const notes = modelNotes(selectedPrompt);
   $("#prompt-model").replaceChildren(...(notes ? [notes] : []));
   $("#speaking-area").hidden = mode !== "speaking";
@@ -111,6 +129,8 @@ function setTask(kind, requestedId) {
   select.value = selectedPrompt.id;
   renderPrompt();
   resetAttempt();
+  loadDraft();
+  updatePracticeRoute();
 }
 
 function setMode(nextMode, requestedId) {
@@ -133,6 +153,11 @@ function updateControls() {
   $("#phase-label").textContent = label;
   $("#timer-hint").textContent = hint;
   $("#main-action").textContent = phase === "idle" ? action + " " + modeLabels[mode] : action;
+  if (phase === "idle" && draft) {
+    $("#phase-label").textContent = "Bản nháp đã lưu";
+    $("#main-action").textContent = draft.phase === "review" ? "Xem lại bản nháp" : "Tiếp tục viết";
+    $("#timer-hint").textContent = "Mở lại bài ở thời gian còn lại của lần viết trước.";
+  }
   const busy = ["permission", "finishing", "saving"].includes(phase);
   $("#main-action").disabled = busy || (phase === "review" && mode === "writing" && !writing.value.trim());
   $("#reset-action").hidden = phase === "idle";
@@ -174,12 +199,12 @@ function tick() {
   else if (phase === "writing") finishWriting();
 }
 
-function startClock(nextPhase) {
+function startClock(nextPhase, remaining = phaseDuration(nextPhase)) {
   stopClock();
   phase = nextPhase;
   const duration = phaseDuration(phase);
-  deadline = Date.now() + duration * 1000;
-  showClock(duration, duration);
+  deadline = Date.now() + remaining * 1000;
+  showClock(remaining, duration);
   updateControls();
   interval = setInterval(tick, 100);
 }
@@ -207,6 +232,9 @@ function resetAttempt() {
   pronunciation.reset();
   recordedAudio = undefined;
   recordingStartedAt = 0;
+  draft = null;
+  draftProblem = false;
+  draftStatus.textContent = "";
   writing.value = "";
   updateWordCount();
   phase = "idle";
@@ -214,6 +242,48 @@ function resetAttempt() {
   showClock(time, time);
   notify();
   updateControls();
+}
+
+function loadDraft() {
+  draft = mode === "writing" ? readWritingDraft(selectedPrompt.id) : null;
+  if (!draft) return;
+  writing.value = draft.text;
+  updateWordCount();
+  showClock(Math.min(draft.remaining, phaseDuration("writing")), phaseDuration("writing"));
+  draftStatus.textContent = "Đã tìm thấy bản nháp của đề này trên trình duyệt.";
+  updateControls();
+}
+
+function persistDraft() {
+  if (mode !== "writing" || !["writing", "review"].includes(phase)) return true;
+  const remaining = deadline ? remainingSeconds(deadline) : secondsLeft;
+  try {
+    draft = writeWritingDraft(draft, { promptId: selectedPrompt.id, text: writing.value, remaining, phase });
+    if (draftStatus.textContent !== "Đã lưu nháp trên trình duyệt.") draftStatus.textContent = "Đã lưu nháp trên trình duyệt.";
+    draftProblem = false;
+    return true;
+  } catch (error) {
+    draftProblem = true;
+    draftStatus.textContent = error.name === "Error" ? error.message : "Trình duyệt chưa lưu được bản nháp. Hãy giữ bài đang mở hoặc sao chép nội dung.";
+    return false;
+  }
+}
+
+function beginWriting() {
+  notify();
+  updatePracticeRoute({ resume: true });
+  const duration = phaseDuration("writing");
+  const remaining = Math.min(draft?.remaining ?? duration, duration);
+  if (draft?.phase === "review" || remaining === 0) {
+    phase = "review";
+    showClock(remaining, duration);
+    updateControls();
+    $("#main-action").focus();
+    return;
+  }
+  startClock("writing", remaining);
+  persistDraft();
+  writing.focus();
 }
 
 function audioError(message) {
@@ -305,9 +375,11 @@ function updateWordCount() {
 }
 
 function finishWriting() {
+  if (deadline) showClock(remainingSeconds(deadline), phaseDuration("writing"));
   stopClock();
   phase = "review";
   updateControls();
+  persistDraft();
   if (!writing.value.trim()) notify("Bài viết đang trống. Chọn Làm lại để thử một lần mới.", true);
 }
 
@@ -320,20 +392,26 @@ async function saveCurrent() {
     ? { audio: recordedAudio.blob, duration: recordedAudio.duration }
     : { text: writing.value.trim() };
   try {
-    await saveAttempt({ id: crypto.randomUUID(), mode, prompt: selectedPrompt, savedAt: Date.now(), ...answer });
+    const id = mode === "writing" && draft && !draftProblem ? draft.id : crypto.randomUUID();
+    await saveAttempt({ id, mode, prompt: selectedPrompt, savedAt: Date.now(), ...answer });
   } catch {
     phase = "review";
     updateControls();
     notify("Không lưu được bài vào trình duyệt. Bài làm vẫn ở đây để thử lưu lại.", true);
     return;
   }
+  if (mode === "writing") {
+    try { removeWritingDraft(draft); } catch { /* The final attempt is already saved. */ }
+    try { captureWritingMistakes(answer.text, selectedPrompt.title); } catch { /* The final attempt is already saved. */ }
+  }
   resetAttempt();
+  updatePracticeRoute();
   notify("Đã lưu bài. Mở Bài đã lưu để xem lại.");
   refreshHistory();
 }
 
 function hasUnsavedAttempt() {
-  return phase !== "idle" && (mode === "speaking" || writing.value.trim().length > 0);
+  return phase !== "idle" && (mode === "speaking" || draftProblem);
 }
 
 function okToDiscard() {
@@ -341,6 +419,7 @@ function okToDiscard() {
 }
 
 function clearHistoryPlayers() {
+  for (const player of speakers.keys()) player.pause();
   for (const url of speakers.values()) URL.revokeObjectURL(url);
   speakers.clear();
 }
@@ -351,7 +430,7 @@ function makeHistoryItem(attempt) {
   const amount = attempt.mode === "speaking" ? attempt.duration + " giây ghi âm" : wordCount(attempt.text) + " từ";
   panel.append(node("p", dateFormat.format(new Date(attempt.savedAt)) + " · " + amount, "history-meta"));
 
-  if (attempt.mode === "speaking") {
+  if (attempt.mode === "speaking" && attempt.audio instanceof Blob && attempt.audio.size) {
     const audio = document.createElement("audio");
     audio.controls = true;
     audio.preload = "metadata";
@@ -362,11 +441,9 @@ function makeHistoryItem(attempt) {
         const url = URL.createObjectURL(attempt.audio);
         speakers.set(audio, url);
         audio.src = url;
-      } else if (!panel.open) {
-        audio.pause();
-      }
+      } else if (!panel.open) for (const player of panel.querySelectorAll("audio")) player.pause();
     });
-  } else {
+  } else if (attempt.mode === "writing") {
     const text = node("p", attempt.text, "saved-writing");
     text.lang = "en";
     panel.append(text);
@@ -383,6 +460,19 @@ function makeHistoryItem(attempt) {
   const notes = modelNotes(attempt.prompt);
   if (notes) panel.append(notes);
   panel.append(review);
+  const current = prompts[attempt.mode]?.find(prompt => sameExercise(attempt, { mode: attempt.mode, prompt }));
+  if (current) {
+    const repeat = node("a", "Làm lại cùng đề", "button subtle");
+    repeat.href = "./practice.html?prompt=" + encodeURIComponent(current.id);
+    panel.append(repeat);
+  }
+  panel.addEventListener("toggle", function addComparison() {
+    if (!panel.open) return;
+    panel.removeEventListener("toggle", addComparison);
+    const index = history.indexOf(attempt);
+    const previous = history.slice(index + 1).filter(item => sameExercise(attempt, item));
+    if (previous.length) panel.append(comparisonPanel(attempt, previous, time => dateFormat.format(new Date(time)), speakers));
+  });
   return panel;
 }
 
@@ -412,10 +502,13 @@ async function refreshHistory() {
 }
 
 function openHistory() {
-  if (!$("#history-view").hidden || !okToDiscard()) return;
-  if (phase !== "idle") resetAttempt();
+  if (!$("#history-view").hidden) return;
+  persistDraft();
+  if (!okToDiscard()) return;
+  if (phase !== "idle") { resetAttempt(); loadDraft(); }
   $("#practice-view").hidden = true;
   $("#history-view").hidden = false;
+  updatePracticeRoute({ view: "history" });
   $("#history-heading").focus();
   renderHistory();
   refreshHistory();
@@ -427,30 +520,30 @@ function openPractice() {
     clearHistoryPlayers();
     $("#history-view").hidden = true;
     $("#practice-view").hidden = false;
+    updatePracticeRoute();
     $("#practice-heading").focus();
   }
 }
 
 $("#main-action").addEventListener("click", () => {
   if (phase === "idle" && mode === "speaking") prepareMicrophone();
-  else if (phase === "idle") {
-    notify();
-    startClock("writing");
-    writing.focus();
-  } else if (phase === "preparation") startRecording();
+  else if (phase === "idle") beginWriting();
+  else if (phase === "preparation") startRecording();
   else if (phase === "speaking") finishRecording();
   else if (phase === "writing") finishWriting();
   else if (phase === "review") saveCurrent();
 });
 $("#reset-action").addEventListener("click", () => {
-  if (okToDiscard()) resetAttempt();
+  if (mode === "writing") {
+    if (writing.value.trim() && !window.confirm("Xóa bản nháp của lần này và làm lại đề?")) return;
+    try { removeWritingDraft(draft); }
+    catch { notify("Chưa xóa được bản nháp. Hãy thử lại.", true); return; }
+  } else if (!okToDiscard()) return;
+  resetAttempt();
+  updatePracticeRoute();
 });
 $("#open-history").addEventListener("click", openHistory);
 $("#open-practice").addEventListener("click", openPractice);
-$(".brand").addEventListener("click", event => {
-  event.preventDefault();
-  openPractice();
-});
 taskSelect.addEventListener("change", () => setTask(taskSelect.value));
 select.addEventListener("change", () => setTask(taskSelect.value, select.value));
 randomPrompt.addEventListener("click", () => {
@@ -458,8 +551,35 @@ randomPrompt.addEventListener("click", () => {
   const choice = choices[Math.floor(Math.random() * choices.length)];
   if (choice) setTask(taskSelect.value, choice.value);
 });
-writing.addEventListener("input", updateWordCount);
-document.addEventListener("visibilitychange", tick);
+writing.addEventListener("input", () => { updateWordCount(); persistDraft(); });
+document.addEventListener("visibilitychange", () => { tick(); if (document.hidden) persistDraft(); });
+window.addEventListener("pagehide", () => {
+  persistDraft();
+  if (phase === "writing") stopClock();
+  clearHistoryPlayers();
+});
+window.addEventListener("pageshow", event => {
+  approvedNavigation = false;
+  if (!event.persisted) return;
+  if (!$("#history-view").hidden) { refreshHistory(); return; }
+  if (mode === "writing" && !draftProblem) {
+    const resume = phase === "writing" || phase === "review";
+    resetAttempt();
+    loadDraft();
+    if (draft && resume) beginWriting();
+  } else if (phase === "writing") startClock("writing", secondsLeft);
+});
+window.addEventListener("beforeunload", event => {
+  if (!approvedNavigation && hasUnsavedAttempt()) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+document.addEventListener("play", event => {
+  if (event.target.tagName === "AUDIO") for (const player of document.querySelectorAll("audio")) {
+    if (player !== event.target && !player.paused) player.pause();
+  }
+}, true);
 for (const button of modeButtons) button.addEventListener("click", () => setMode(button.dataset.mode));
 for (const button of filterButtons) {
   button.addEventListener("click", () => {
@@ -469,12 +589,19 @@ for (const button of filterButtons) {
   });
 }
 
-$("#study-nav").addEventListener("click", event => {
-  if (["saving", "finishing", "permission"].includes(phase) || !okToDiscard()) event.preventDefault();
-});
+document.addEventListener("click", event => {
+  const control = event.target.closest("a[href], #account-logout");
+  if (!control || control.target === "_blank" || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  persistDraft();
+  if (["saving", "finishing", "permission"].includes(phase) || !okToDiscard()) {
+    event.preventDefault();
+    event.stopPropagation();
+  } else if (hasUnsavedAttempt()) approvedNavigation = true;
+}, true);
 const params = new URLSearchParams(location.search);
 const requested = params.get("prompt");
-const initialMode = prompts.writing.some(item => item.id === requested) ? "writing" : "speaking";
+const initialMode = prompts.writing.some(item => item.id === requested) || (!requested && params.get("mode") === "writing") ? "writing" : "speaking";
 setMode(initialMode, requested);
 if (params.get("view") === "history") openHistory();
+else if (mode === "writing" && (params.has("resume") || params.has("start"))) beginWriting();
 refreshHistory();

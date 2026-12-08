@@ -1,12 +1,11 @@
-import { byId, read, save } from "./common.js";
+import { byId, read } from "./common.js";
 import { fillDeckSelect } from "./decks.js";
 import { canSpeak, speakEnglish } from "./speech.js";
-import { filterVocabulary, learnedTerms, setLearned } from "./vocabulary-progress.js";
-import { dailySession } from "../data/guided-lessons.js";
+import { filterVocabulary, learnedTerms, saveCardRating } from "./vocabulary-progress.js";
+import { dailyVocabulary } from "./daily-vocabulary.js";
 import { levels } from "../data/levels.js";
 import { learning, updateDailyWord } from "./learning-client.js";
 
-const reviewDays = [1, 3, 7, 14];
 const dayMs = 86400000;
 
 export function initCards() {
@@ -35,6 +34,7 @@ export function initCards() {
   let poolSize = 0;
   let rating = false;
   let ratedToday = new Set();
+  let ratedDay;
 
   fillDeckSelect(deck);
   level.replaceChildren(new Option("Tất cả cấp độ", "all"), ...levels.map(band => new Option(band, band)));
@@ -57,8 +57,12 @@ export function initCards() {
     records = read("cards", records);
     const known = scope.value === "learned" ? learnedTerms() : null;
     const today = scope.value === "today";
-    const assigned = learning.profile ? learning.plan?.assignments ?? [] : dailySession().words;
-    const matching = today ? assigned : filterVocabulary(deck.value, search.value, level.value).filter(item => !known || known.has(item.term));
+    const daily = today ? dailyVocabulary() : null;
+    if (today && daily.date !== ratedDay) {
+      ratedToday.clear();
+      ratedDay = daily.date;
+    }
+    const matching = today ? daily.words : filterVocabulary(deck.value, search.value, level.value).filter(item => !known || known.has(item.term));
     deck.disabled = search.disabled = level.disabled = today;
     const due = matching.filter(item => today ? !ratedToday.has(item.term) : (records[item.term]?.due ?? 0) <= now);
     const pool = mode.value === "all" ? matching : due;
@@ -90,7 +94,8 @@ export function initCards() {
       practice.href = "#speak/" + encodeURIComponent(card.term);
       setFlipped(false);
     } else if (today) {
-      note.textContent = matching.length ? "Đã ôn hết nhóm hôm nay." : "Chưa có nhóm từ hôm nay. Hãy mở danh sách từ để tải lại.";
+      note.textContent = matching.length ? "Đã ôn hết nhóm hôm nay." : daily.personal && !learning.plan
+        ? "Hãy mở Danh sách từ để tải lại kế hoạch." : "Hiện chưa có thẻ nào cần ôn trong nhóm hôm nay.";
     } else if (matching.length) {
       const nextDue = Math.min(...matching.map(item => records[item.term].due));
       note.textContent = "Đã ôn hết thẻ đến lượt. Lượt tiếp theo lúc " + new Date(nextDue).toLocaleString("vi-VN") + ".";
@@ -112,11 +117,7 @@ export function initCards() {
       finally { rating = again.disabled = remember.disabled = false; }
     }
     if (today) ratedToday.add(term);
-    const stage = remembered ? Math.min(reviewDays.length, (records[term]?.stage || 0) + 1) : 0;
-    const delay = remembered ? reviewDays[stage - 1] * dayMs : 600000;
-    records[term] = { stage, due: Date.now() + delay };
-    save("cards", records);
-    setLearned(term, true);
+    records = saveCardRating(term, remembered, records);
     render();
     if (card) flip.focus();
     else mode.focus();

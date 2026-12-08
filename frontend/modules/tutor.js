@@ -1,7 +1,7 @@
 import { byId, element, read, save } from "./common.js";
 import { readAttempts, saveAttempt } from "../storage.js";
 import { prompts } from "../prompts.js";
-import { vocabularyForPrompt } from "../data/prompt-vocabulary.js";
+import { suggestedVocabulary } from "./daily-vocabulary.js";
 import { ask } from "./coach.js";
 import { showVocabularyNotes } from "./vocabulary-notes.js";
 export async function initTutor(engineStatus) {
@@ -38,9 +38,13 @@ export async function initTutor(engineStatus) {
     box.hidden = false;
     byId("context-title").textContent = prompt.title;
     byId("task-description").textContent = task.slice(prompt.title.length).trim();
-    const words = vocabularyForPrompt(prompt.id);
-    byId("tutor-vocabulary").hidden = !words.length;
-    if (words.length) showVocabularyNotes(byId("tutor-words"), words);
+    function refreshVocabulary() {
+      const words = suggestedVocabulary(prompt);
+      byId("tutor-vocabulary").hidden = !words.length;
+      showVocabularyNotes(byId("tutor-words"), words);
+    }
+    refreshVocabulary();
+    window.addEventListener("learning-plan", refreshVocabulary);
     byId("tutor-title").textContent = attempt ? "Sửa bài đã lưu" : "Gợi ý làm bài";
     analyze.textContent = attempt ? "Gửi bài để nhận góp ý" : "Nhận gợi ý cho đề này";
     if (attempt) {

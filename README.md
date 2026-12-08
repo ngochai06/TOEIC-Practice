@@ -4,7 +4,9 @@ Phòng luyện Speaking & Writing có đồng hồ, ghi âm, lịch sử bài v�
 
 ## Chạy trên máy
 
-Dùng Node.js 22.13 trở lên, khuyến nghị bản 24 LTS. Chạy `npm start` và mở <http://127.0.0.1:4173>. Lần chạy đầu tự tạo `data/toeic.sqlite`. Chạy `npm test` để kiểm tra API, kho dữ liệu và lộ trình hoặc `npm run build` để tạo Worker.
+Trang **Hôm nay** mở buổi học theo lịch hoặc bản nháp Writing gần nhất. **Kho bài** tập hợp các bài luyện riêng. **Sổ lỗi** lưu câu đã luyện, đáp án và bài làm lại. Trong **Bài đã lưu**, mở lần làm mới hơn của cùng đề để xem các câu Writing đã sửa hoặc nghe nối tiếp hai bản Speaking. Bản nháp, sổ lỗi và lịch sử bài làm được lưu trên trình duyệt theo từng tài khoản hoặc chế độ khách.
+
+Dùng Node.js 22.13 trở lên, khuyến nghị bản 24 LTS. Chạy `npm start` và mở địa chỉ được in ở terminal (mặc định <http://127.0.0.1:4174>). Lần chạy đầu tự tạo `data/toeic.sqlite`. Chạy `npm test` để kiểm tra API, kho dữ liệu và lộ trình hoặc `npm run build` để tạo Worker.
 
 ## Chạy với Docker và quản lý kho bài
 
@@ -46,7 +48,10 @@ Compose mặc định chỉ mở cổng trên máy hiện tại. Khi triển kha
 1. Vào **Sổ luyện tập → Tài khoản và mục tiêu**. Tạo tài khoản hoặc đăng nhập bằng email và mật khẩu.
 2. Chọn A1–C1 hoặc làm 15 câu xếp lớp về từ vựng, ngữ pháp và đọc hiểu tình huống. Kết quả là gợi ý điểm bắt đầu trong ứng dụng.
 3. Chọn ngày thi và kỹ năng ưu tiên. Khi còn 31–75 ngày lúc lập kế hoạch, ứng dụng mặc định 20 mục/ngày. Có thể tự đặt 1–40 mục. Số mục thực tế phụ thuộc lượng từ phù hợp trong kho. Khi còn ít từ mới, danh sách ưu tiên ôn lại.
-4. Mở **Từ vựng hôm nay**, đọc IPA, nghĩa và ví dụ, rồi đánh dấu từng mục. Mỗi ngày xoay một chủ đề công việc và chọn đề Speaking/email cùng chủ đề. Mục bổ trợ giúp đủ khối lượng theo cấp độ và xen các từ đến hạn ôn. Khi xong, bạn có thể ôn flashcard hoặc làm một trong hai đề.
+4. Mở **Từ vựng hôm nay** để xem từ mới, từ đến hạn và từ từng làm sai. Danh sách ưu tiên các cụm dùng trong đề của ngày và tăng phần ôn lại khi gần thi. Nếu đổi trình độ giữa buổi, ứng dụng giữ tiến độ đã học và chọn lại các mục còn lại.
+5. Chọn **Ôn nhanh** để gõ lại tối đa 5 từ từ nghĩa tiếng Việt. Nhớ đúng ngay lần đầu sẽ hoàn thành mục tương ứng trong danh sách hôm nay. Từ sai hoặc đã xem đáp án xuất hiện lại trong lượt luyện và được hẹn ôn ngày mai.
+
+Sau khi đăng nhập, bấm vào avatar kèm tên trên thanh đầu trang để mở mục tiêu hoặc đăng xuất. Tên hiển thị là phần trước dấu `@` của email.
 
 Kho từ nền tảng tham chiếu Oxford 3000. Với các chủ đề mới, mức CEFR-J được ghi khi mục từ khớp và mức luyện tập có thể cao hơn để phản ánh ngữ cảnh công việc. Phiên âm Mỹ được chuyển từ CMUdict, với một số cách đọc được chọn theo nghĩa. Nghĩa tiếng Việt và ví dụ do dự án biên soạn. [Oxford 3000 theo CEFR](https://www.oxfordlearnersdictionaries.com/external/pdf/wordlists/oxford-3000-5000/American_Oxford_3000_by_CEFR_level.pdf) · [CMUdict](https://github.com/cmusphinx/cmudict) · [Tra IPA tại Cambridge Dictionary](https://dictionary.cambridge.org/pronunciation/)
 
@@ -92,7 +97,7 @@ Cấu hình biến môi trường runtime của Site TOEIC với tên `GROQ_API_
 ## Dữ liệu luyện tập
 
 - **Danh sách từ** có 682 từ và cụm từ trong kho mặc định, kèm IPA tiếng Anh Mỹ, nghĩa tiếng Việt và ví dụ. Có 17 bộ chủ đề mới, lọc theo cấp độ và nút **Ôn từ đã học bằng flashcard**.
-- **Từ vựng hôm nay** chọn theo hồ sơ khi có tài khoản và ngày thi. Chế độ khách có 6 cụm theo một tình huống công việc, nối với nội dung hướng dẫn email và Speaking.
+- **Từ vựng hôm nay** dùng hồ sơ và ngày thi khi đã đặt mục tiêu tài khoản. Ở chế độ khách, vào **Lộ trình** để chọn trình độ và thời lượng học theo tuần. Lịch 15, 30 hoặc 45 phút dành lần lượt 5, 10 hoặc 15 phút cho từ vựng, tương ứng tối đa 3, 6 hoặc 10 mục mỗi buổi. Khi chưa đặt lịch hay trình độ, ứng dụng chọn 6 cụm theo một tình huống công việc. Từ gợi ý trong các đề Speaking và Writing cũng xét trình độ đã chọn và ưu tiên cụm liên quan trong buổi ôn.
 - **Học viết email** hướng dẫn chia 10 phút, tách từng yêu cầu, tổ chức email và sửa câu thiếu rõ ràng hoặc thiếu lịch sự. **Học Speaking** có hướng dẫn cho cả năm dạng câu, bài mẫu và checklist tự rà soát. [Tiêu chí ETS trong sổ tay thí sinh](https://www.eu.ets.org/pdfs/toeic/toeic-speaking-writing-examinee-handbook.pdf)
 - **Flashcard** có hai chiều và phạm vi ôn tất cả từ hoặc chỉ từ đã học. Nhấn `Enter` để lật hoặc qua thẻ, `Ctrl` để nghe và `Alt` để xem đáp án. Khi nhấn `Ctrl` hay `Alt`, nhấn rồi thả riêng phím đó. Qua thẻ bằng `Enter` hoặc **Bỏ qua** giữ nguyên lịch ôn của thẻ.
 - **Luyện nói từ** dùng giọng tiếng Anh của trình duyệt để đọc từ và câu mẫu. Cần HTTPS hoặc localhost và quyền micro để ghi âm. Bản ghi dùng để nghe lại trong phiên luyện. Khi có cấu hình Groq, bạn có thể chọn gửi bản ghi để đối chiếu lời chép với từ đang luyện.

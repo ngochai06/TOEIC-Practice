@@ -23,3 +23,23 @@ export function setLearned(term, learned) {
   const overrides = read("learned", {});
   save("learned", { ...overrides, [term]: learned });
 }
+
+const reviewDays = [1, 3, 7, 14];
+
+export function scheduleFirstReview(term) {
+  const records = read("cards", {});
+  if (Object.hasOwn(records, term)) return;
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  save("cards", { ...records, [term]: { stage: 0, due: tomorrow.getTime() } });
+}
+
+export function saveCardRating(term, remembered, fallback = {}) {
+  const records = read("cards", fallback);
+  const stage = remembered ? Math.min(reviewDays.length, (records[term]?.stage || 0) + 1) : 0;
+  const delay = remembered ? reviewDays[stage - 1] * 86400000 : 600000;
+  records[term] = { stage, due: Date.now() + delay };
+  save("cards", records);
+  setLearned(term, true);
+  return records;
+}

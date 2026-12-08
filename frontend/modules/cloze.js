@@ -3,6 +3,7 @@ import { byId, read, save } from "./common.js";
 import { fillDeckSelect } from "./decks.js";
 import { englishWords, sameEnglishWords } from "./english-answer.js";
 import { showVocabularyNotes } from "./vocabulary-notes.js";
+import { recordWordMistake, resolveWordMistake } from "./notebook-data.js";
 
 export function initCloze() {
   const deck = byId("cloze-deck");
@@ -64,14 +65,21 @@ export function initCloze() {
     const recalled = correct && !usedHint && !hint.parentElement.open;
     const key = "cloze.mistakes";
     mistakes = { ...read(key, mistakes) };
-    if (recalled) delete mistakes[current.term];
-    else mistakes[current.term] = true;
+    if (recalled) {
+      if (mistakes[current.term]) resolveWordMistake("cloze", current.term);
+      delete mistakes[current.term];
+    }
+    else {
+      mistakes[current.term] = true;
+      recordWordMistake("cloze", current, { source: "Điền cụm từ", question: current.prompt,
+        submitted: input.value.trim(), expected: current.answer, reason: revealed ? "revealed" : correct ? "hint" : "wrong" });
+    }
     save(key, mistakes);
     resolved = mode.value === "review" && recalled;
     note.textContent = "";
     byId("cloze-feedback").textContent = recalled ? "Đúng cụm từ cần luyện." :
       correct ? "Khớp đáp án. Câu vẫn nằm trong danh sách để bạn thử lại mà không mở gợi ý." :
-      revealed ? "Đã thêm câu vào danh sách cần ôn." : "Cụm bạn nhập chưa khớp. Câu đã được lưu để ôn lại.";
+      revealed ? "Đã ghi câu này vào Sổ lỗi để bạn tự thử lại." : "Cụm bạn nhập chưa khớp. Bạn có thể làm lại câu này trong Sổ lỗi.";
     byId("cloze-solution").textContent = current.answer;
     byId("cloze-example").textContent = current.example;
     result.hidden = false;
@@ -91,4 +99,8 @@ export function initCloze() {
   next.onclick = () => { if (!resolved) index++; render(); (current ? input : mode).focus(); };
   deck.onchange = mode.onchange = () => { index = 0; render(); };
   render();
+  return { refresh() {
+    const saved = read("cloze.mistakes", {});
+    if (JSON.stringify(saved) !== JSON.stringify(mistakes)) { mistakes = saved; render(); }
+  } };
 }

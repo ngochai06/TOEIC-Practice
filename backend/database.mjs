@@ -36,7 +36,7 @@ export function openDatabase(filename = process.env.DATABASE_PATH || "./data/toe
     );
     CREATE TABLE IF NOT EXISTS study_words (
       user_id TEXT NOT NULL, day TEXT NOT NULL, term TEXT NOT NULL, position INTEGER NOT NULL,
-      review INTEGER NOT NULL CHECK (review IN (0, 1)), done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)),
+      review INTEGER NOT NULL CHECK (review IN (0, 1)), done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)), reason TEXT,
       PRIMARY KEY (user_id, day, term),
       FOREIGN KEY (user_id, day) REFERENCES study_days(user_id, day) ON DELETE CASCADE
     );
@@ -44,7 +44,22 @@ export function openDatabase(filename = process.env.DATABASE_PATH || "./data/toe
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, term TEXT NOT NULL,
       stage INTEGER NOT NULL, next_review TEXT NOT NULL, PRIMARY KEY (user_id, term)
     );
+    CREATE TABLE IF NOT EXISTS recall_reviews (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      term TEXT NOT NULL, due_on TEXT NOT NULL, PRIMARY KEY (user_id, term)
+    );
   `);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    if (!db.prepare("PRAGMA table_info(study_words)").all().some(column => column.name === "reason")) {
+      db.exec("ALTER TABLE study_words ADD COLUMN reason TEXT");
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    db.close();
+    throw error;
+  }
   seedCatalog(db);
   return db;
 }

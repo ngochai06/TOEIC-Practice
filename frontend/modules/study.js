@@ -9,16 +9,21 @@ import { initSpeaking } from "./speaking.js";
 import { clickShortcut, initShortcuts } from "./shortcuts.js";
 import { initTranslation } from "./translation.js";
 import { initTutor } from "./tutor.js";
-import { dailyVocabularyKey, initWordList } from "./word-list.js";
+import { initWordList } from "./word-list.js";
+import { dailyVocabularyKey } from "./daily-vocabulary.js";
 import { initAccount } from "./account.js";
+import { initNotebook } from "./notebook.js";
+import { notebookKey } from "./notebook-data.js";
+import { recallReviewKey } from "./daily-recall.js";
 import { storageKey } from "./common.js";
 import { learning, refreshPlan } from "./learning-client.js";
 
-const defaultSection = new URLSearchParams(location.search).has("deck") ? "vocab" : "words";
+const defaultSection = new URLSearchParams(location.search).has("deck") ? "vocab" : "library";
 const engineStatus = provider();
 const speaking = initSpeaking(engineStatus);
 const panels = { speak: speaking, listen: initListening(), mini: initMiniTest() };
 const cards = initCards();
+const notebook = initNotebook();
 const guided = initGuidedPractice();
 const words = initWordList(filters => {
   cards.openLearned(filters);
@@ -26,7 +31,8 @@ const words = initWordList(filters => {
 }, () => {
   cards.openToday();
   location.hash = "vocab";
-});
+}, engineStatus);
+panels.words = words;
 const layout = document.querySelector(".study-layout");
 const mobileSelect = document.getElementById("study-mobile-select");
 const links = new Map();
@@ -58,6 +64,11 @@ function show() {
     panels[activeTab]?.leave();
   }
   activeTab = tab;
+  layout.classList.toggle("study-overview", tab === "library" || tab === "notebook");
+  const mainLink = document.getElementById(tab === "notebook" ? "notebook-nav" : "library-nav");
+  for (const link of document.querySelectorAll(".main-navigation a")) link.removeAttribute("aria-current");
+  if (tab !== "account") mainLink.setAttribute("aria-current", ["notebook","library"].includes(tab) ? "page" : "true");
+  document.title = `${links.get(tab).querySelector(".nav-label").textContent} · TOEIC Practice Room`;
   for (const [id, link] of links) {
     document.getElementById(id).hidden = id !== tab;
     if (id === tab) link.setAttribute("aria-current","page");
@@ -65,10 +76,17 @@ function show() {
   }
   mobileSelect.value = tab;
   if (tab === "words" && term === "today") words.openToday();
+  else if (tab === "words" && term === "quick") words.openQuick();
   else if (changing && tab === "words") words.refresh();
   if (changing && tab === "vocab") cards.refresh();
+  if (changing && tab === "cloze") cloze.refresh();
   if (tab === "guide-email") guided.openEmail(term);
   if (tab === "guide-speaking") guided.openSpeaking(term);
+  if (tab === "notebook") {
+    let entry;
+    try { entry = term && decodeURIComponent(term); } catch { /* Fall back to the first entry for an invalid link. */ }
+    notebook.refresh(entry);
+  }
   if (tab === "mini" && term) panels.mini.selectSet(term);
   if (changing && layout.getBoundingClientRect().top < 0) layout.scrollIntoView({ block: "start" });
   if (tab === "speak" && term) {
@@ -79,14 +97,14 @@ function show() {
     catch (error) { if (!(error instanceof URIError)) throw error; }
   }
 }
-initCloze();
+const cloze = initCloze();
 initTranslation();
 initRoadmap();
 initTutor(engineStatus);
 initAccount();
 show();
 initShortcuts(() => activeTab, {
-  words: { Control: words.replay },
+  words: { Control: words.replay, Alt: words.reveal },
   vocab: { Enter: cards.enter, Control: () => clickShortcut("card-listen"), Alt: cards.reveal },
   cloze: { Alt: () => clickShortcut("cloze-reveal") },
   listen: { Control: () => clickShortcut("listening-play"), Alt: () => clickShortcut("dictation-reveal") },
@@ -95,7 +113,9 @@ initShortcuts(() => activeTab, {
 });
 window.addEventListener("hashchange", show);
 window.addEventListener("storage", event => {
-  if (event.key !== null && ![storageKey("cards"), storageKey("learned"), storageKey(dailyVocabularyKey)].includes(event.key)) return;
+  if (activeTab === "notebook" && [null, storageKey(notebookKey), storageKey("cloze.mistakes")].includes(event.key) &&
+      document.getElementById("notebook-practice").hidden && !document.getElementById("notebook-add").open) notebook.refresh();
+  if (event.key !== null && ![storageKey("cards"), storageKey("learned"), storageKey("roadmap"), storageKey(dailyVocabularyKey), storageKey(recallReviewKey)].includes(event.key)) return;
   if (activeTab === "words") words.refresh();
   if (activeTab === "vocab" && event.key !== storageKey(dailyVocabularyKey)) cards.refresh();
 });
@@ -105,7 +125,11 @@ window.addEventListener("learning-plan", () => {
 });
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden) return;
-  if (!learning.profile) { if (activeTab === "words") words.refreshDate(); return; }
+  if (!learning.profile) {
+    if (activeTab === "words") words.refreshDate();
+    if (activeTab === "vocab") cards.refresh();
+    return;
+  }
   try { await refreshPlan(); window.dispatchEvent(new Event("learning-plan")); }
   catch { /* Keep the previously loaded plan when temporarily offline. */ }
 });

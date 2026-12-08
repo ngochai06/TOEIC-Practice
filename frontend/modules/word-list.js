@@ -1,16 +1,18 @@
-import { byId, element, read, save } from "./common.js";
+import { byId, element, save } from "./common.js";
 import { groups, subjectDecks } from "../data/vocabulary.js";
 import { dailySession } from "../data/guided-lessons.js";
+import { completedDailyTerms, dailyVocabulary, dailyVocabularyKey } from "./daily-vocabulary.js";
 import { dictionaryUrl, levels } from "../data/levels.js";
 import { fillDeckSelect } from "./decks.js";
 import { canSpeak, speakEnglish } from "./speech.js";
-import { filterVocabulary, learnedTerms, setLearned } from "./vocabulary-progress.js";
+import { filterVocabulary, learnedTerms, saveCardRating, scheduleFirstReview, setLearned } from "./vocabulary-progress.js";
 import { learning, refreshPlan, updateDailyWord } from "./learning-client.js";
+import { initDailyGames } from "./daily-games.js";
 
 const deckOrder = new Map([...subjectDecks, ...groups].map((deck, index) => [deck.id, index]));
-export const dailyVocabularyKey = "daily-vocabulary";
+const reasons = { missed: "Ôn từ từng làm sai", due: "Đến hạn ôn", new: "Từ mới" };
 
-export function initWordList(openFlashcards, openDailyFlashcards) {
+export function initWordList(openFlashcards, openDailyFlashcards, engine) {
   const deck = byId("word-list-deck");
   const search = byId("word-list-search");
   const level = byId("word-list-level");
@@ -20,7 +22,9 @@ export function initWordList(openFlashcards, openDailyFlashcards) {
   const review = byId("word-list-review");
   const dailyOpen = byId("daily-open");
   const dailyNext = byId("daily-next");
+  const dailyGame = byId("daily-game");
   const dailyProgress = byId("daily-progress");
+  const games = initDailyGames(engine, rememberQuickWord);
   let known;
   let matching;
   let daily;
@@ -31,10 +35,7 @@ export function initWordList(openFlashcards, openDailyFlashcards) {
   level.replaceChildren(new Option("Tất cả cấp độ", "all"), ...levels.map(band => new Option(band, band)));
 
   function loadToday() {
-    if (daily.personal) return new Set((learning.plan?.assignments ?? []).filter(word => word.done).map(word => word.term));
-    const entry = read(dailyVocabularyKey, null);
-    if (entry?.date !== daily.date || !Array.isArray(entry.terms)) return new Set();
-    return new Set(daily.words.map(item => item.term).filter(term => entry.terms.includes(term)));
+    return completedDailyTerms(daily);
   }
 
   function updateSummary() {
@@ -44,34 +45,58 @@ export function initWordList(openFlashcards, openDailyFlashcards) {
     byId("word-list-count").textContent = `${displayed} mục hiển thị · ${marked} / ${matching.length} đã học`;
     byId("word-list-count").parentElement.hidden = todayMode;
     review.disabled = !marked;
-    dailyOpen.hidden = todayMode;
-    dailyOpen.textContent = daily.words.length ? `Học ${daily.words.length} mục hôm nay` : "Tải lại kế hoạch hôm nay";
-    byId("daily-topic").textContent = daily.lesson.label;
-    byId("daily-count").textContent = `${doneToday.size} / ${daily.words.length} cụm đã học hôm nay`;
+    const needsPlan = daily.personal && !learning.plan;
+    const earlier = daily.earlier?.length ?? 0;
+    const total = daily.words.length + earlier;
+    dailyOpen.hidden = !needsPlan && (todayMode || !total);
+    dailyOpen.textContent = needsPlan ? "Tải lại kế hoạch hôm nay" : `Xem ${total} từ hôm nay`;
+    byId("daily-topic").textContent = [daily.lesson.label, daily.level, daily.vocabTime && `${daily.vocabTime} phút ôn từ`].filter(Boolean).join(" · ");
+    byId("daily-count").textContent = total ? `${doneToday.size} / ${total} mục đã học hôm nay` :
+      needsPlan ? "Kế hoạch hôm nay chưa tải được." : "Bạn đã học hết từ phù hợp và hiện chưa có từ đến hạn ôn.";
     const mixed = byId("daily-mix");
-    const topic = daily.words.filter(item => item.inTheme).length;
     const reviewCount = daily.words.filter(item => item.review).length;
-    mixed.hidden = !daily.personal || !daily.words.length;
-    mixed.textContent = `${topic} mục theo chủ đề · ${daily.words.length - topic} mục bổ trợ · ${reviewCount} mục ôn lại`;
-    Object.assign(dailyProgress, { max: daily.words.length || 1, value: doneToday.size });
-    dailyNext.hidden = !daily.words.length || doneToday.size !== daily.words.length;
-    byId("daily-personalize").textContent = learning.profile ? "Xem lộ trình đến ngày thi" : "Đặt mục tiêu đến ngày thi";
+    const missed = daily.words.filter(item => item.reason === "missed").length;
+    mixed.hidden = !daily.target || !total;
+    mixed.textContent = `${daily.words.length - reviewCount} từ mới · ${reviewCount} từ ôn lại` +
+      (missed ? ` (gồm ${missed} từ từng làm sai)` : "") + (earlier ? ` · ${earlier} từ đã học trước khi đổi trình độ` : "");
+    Object.assign(dailyProgress, { max: total || 1, value: doneToday.size });
+    dailyNext.hidden = !total || doneToday.size !== total;
+    byId("daily-flashcards").hidden = !daily.words.length;
+    const personalize = byId("daily-personalize");
+    personalize.href = learning.user ? "#account" : "#plan";
+    personalize.textContent = learning.profile ? "Xem lộ trình đến ngày thi" : learning.user ? "Đặt mục tiêu đến ngày thi" :
+      daily.vocabTime ? "Xem lịch học theo tuần" : "Chọn trình độ và lịch học";
     const writing = byId("daily-writing");
     const speaking = byId("daily-speaking");
-    writing.href = daily.personal && learning.plan ? `./?prompt=${learning.plan.writing.id}` : "#guide-email";
-    speaking.href = daily.personal && learning.plan ? `./?prompt=${learning.plan.speaking.id}` : "#guide-speaking";
-    writing.textContent = daily.personal ? "Luyện đề email" : "Học viết email";
-    speaking.textContent = daily.personal ? "Luyện đề Speaking" : "Học Speaking";
-    if (learning.plan?.focus === "speaking") writing.before(speaking);
+    writing.href = daily.email?.id ? `./practice.html?prompt=${daily.email.id}&start=1` : "#guide-email";
+    speaking.href = daily.speaking?.id ? `./practice.html?prompt=${daily.speaking.id}` : "#guide-speaking";
+    writing.textContent = daily.email?.id ? "Luyện đề email" : "Học viết email";
+    speaking.textContent = daily.speaking?.id ? "Luyện đề Speaking" : "Học Speaking";
+    if (daily.focus === "speaking") writing.before(speaking);
     else speaking.before(writing);
     const slot = byId(todayMode ? "daily-next-bottom" : "daily-next-top");
-    if (dailyNext.parentElement !== slot) slot.append(dailyNext);
+    if (dailyNext.parentElement !== slot) slot.append(dailyNext, dailyGame);
+    games.update(daily, doneToday);
   }
 
   function updateLabel(button, learned, todayMode) {
     button.setAttribute("aria-pressed", String(learned));
     button.textContent = todayMode ? (learned ? "Đã học hôm nay" : "Học xong cụm này") :
       (learned ? "Đã học" : "Đánh dấu đã học");
+  }
+
+  async function rememberQuickWord(session, term) {
+    if (session.personal) {
+      await updateDailyWord({ date: session.date, term, done: true, remembered: true });
+    } else {
+      if (session.date !== dailySession().date) throw new Error("Đã sang ngày mới. Hãy mở lại mục Từ vựng hôm nay.");
+      const completed = loadToday();
+      completed.add(term);
+      save(dailyVocabularyKey, { date: session.date, terms: [...completed] });
+      if (!loadToday().has(term)) throw new Error("Trình duyệt chưa lưu được tiến độ. Hãy thử lại.");
+    }
+    saveCardRating(term, true);
+    render();
   }
 
   function listen(item) {
@@ -91,7 +116,7 @@ export function initWordList(openFlashcards, openDailyFlashcards) {
     ipa.className = "word-ipa";
     word.append(term, ipa, element("p", item.meaning));
     const todayMode = mode.value === "today";
-    const status = item.review ? "Ôn lại" : daily.personal ? "Từ mới" : "Từ hôm nay";
+    const status = reasons[item.reason] ?? (item.review ? "Ôn lại" : "Từ hôm nay");
     const label = element("small", todayMode ? `${item.level} · ${status}` : item.level);
     label.className = "word-list-level";
     if (item.referenceLevel) label.title = `Mức tham chiếu CEFR-J ${item.referenceLevel}`;
@@ -121,6 +146,7 @@ export function initWordList(openFlashcards, openDailyFlashcards) {
     const mark = element("button");
     mark.type = "button";
     mark.className = "button subtle word-list-mark";
+    mark.dataset.term = item.term;
     updateLabel(mark, (todayMode ? doneToday : known).has(item.term), todayMode);
     mark.onclick = async () => {
       if (todayMode) {
@@ -130,12 +156,9 @@ export function initWordList(openFlashcards, openDailyFlashcards) {
           mark.disabled = true;
           try {
             await updateDailyWord({ term: item.term, date, done: learned });
-            if (!mark.isConnected) return;
-            doneToday = loadToday();
-            known = learnedTerms();
-            updateLabel(mark, doneToday.has(item.term), true);
-            updateSummary();
-            note.textContent = "";
+            const restoreFocus = mark.isConnected && !byId("words").hidden && (document.activeElement === mark || document.activeElement === document.body);
+            render();
+            if (restoreFocus) (list.querySelector(`[data-term="${CSS.escape(item.term)}"]`) ?? byId("daily-title")).focus();
           } catch (error) { note.textContent = error.message; }
           finally { mark.disabled = false; }
           return;
@@ -146,6 +169,7 @@ export function initWordList(openFlashcards, openDailyFlashcards) {
         if (learned) {
           doneToday.add(item.term);
           setLearned(item.term, true);
+          scheduleFirstReview(item.term);
           known.add(item.term);
         } else doneToday.delete(item.term);
         save(dailyVocabularyKey, { date: daily.date, terms: [...doneToday] });
@@ -172,25 +196,25 @@ export function initWordList(openFlashcards, openDailyFlashcards) {
   }
 
   function render() {
-    const plan = learning.plan;
-    daily = learning.profile ? {
-      personal: true, date: plan?.date, lesson: { id: "personal", label: plan ? `${plan.theme} · ${plan.phase}` : "Chưa tải được kế hoạch" },
-      words: plan?.assignments ?? []
-    } : dailySession();
+    daily = dailyVocabulary();
     doneToday = loadToday();
     known = learnedTerms();
     const todayMode = mode.value === "today";
     deck.disabled = search.disabled = level.disabled = todayMode;
-    matching = todayMode ? daily.words : filterVocabulary(deck.value, search.value, level.value).sort((a, b) => deckOrder.get(a.deckId) - deckOrder.get(b.deckId));
+    matching = todayMode ? daily.words.concat(daily.earlier ?? []) : filterVocabulary(deck.value, search.value, level.value).sort((a, b) => deckOrder.get(a.deckId) - deckOrder.get(b.deckId));
     const items = matching.filter(item => todayMode || mode.value === "all" || known.has(item.term) === (mode.value === "learned"));
     const groups = new Map();
     items.forEach((item, index) => {
-      const supplementary = todayMode && daily.personal && item.inTheme === false;
-      const groupId = todayMode ? (supplementary ? "supplementary" : daily.lesson.id) : item.deckId;
+      let headingText = item.deckLabel;
+      if (todayMode) {
+        if (daily.earlier?.includes(item)) headingText = "Đã học trước khi đổi trình độ";
+        else headingText = item.inTheme === false ? "Mục bổ trợ và ôn xen kẽ" : "Từ vựng theo chủ đề";
+      }
+      const groupId = todayMode ? headingText : item.deckId;
       if (!groups.has(groupId)) {
         const group = element("section");
         group.className = "word-list-group";
-        const heading = element("h3", todayMode ? (supplementary ? "Mục bổ trợ và ôn xen kẽ" : "Từ vựng theo chủ đề") : item.deckLabel);
+        const heading = element("h3", headingText);
         if (todayMode) heading.tabIndex = -1;
         group.append(heading, element("ul"));
         groups.set(groupId, group);
@@ -199,7 +223,7 @@ export function initWordList(openFlashcards, openDailyFlashcards) {
     });
     list.replaceChildren(...groups.values());
     updateSummary();
-    note.textContent = todayMode && !daily.words.length ? "Hãy tải lại kế hoạch hôm nay từ mục Từ vựng hôm nay." : items.length ? "" : mode.value === "learned" && matching.length
+    note.textContent = todayMode || items.length ? "" : mode.value === "learned" && matching.length
       ? "Chưa có từ nào được đánh dấu đã học trong kết quả này."
       : "Không có từ phù hợp với bộ lọc hiện tại.";
   }
@@ -225,8 +249,15 @@ export function initWordList(openFlashcards, openDailyFlashcards) {
   return {
     refresh: render,
     openToday,
+    openQuick() {
+      openToday();
+      const quick = byId("daily-quick-start");
+      if (!quick.hidden && !quick.disabled) quick.click();
+    },
     refreshDate() { if (!daily?.personal && daily && daily.date !== dailySession().date) render(); },
-    replay: () => listen(lastSpoken)
+    replay: () => games.listen() || listen(lastSpoken),
+    reveal: games.reveal,
+    leave: games.close
   };
 }
 

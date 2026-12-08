@@ -82,8 +82,17 @@ test("registration, placement, exam profile, and daily progress persist across s
     const reviewed = await api(endpoint("today", "PATCH", { term: vocabulary, date: plan.date, remembered: true }, session));
     assert.equal(reviewed.status, 200);
     assert.equal(db.prepare("SELECT stage FROM learned_words WHERE term = ?").get(vocabulary).stage, 1);
+    assert.ok(plan.writing.message);
+    const missed = plan.assignments.slice(0, 7).map(word => word.term);
+    const recall = (term, date, result, token = session) => api(endpoint("today", "PATCH", { term, date, recall: result }, token));
+    for (const term of missed) assert.equal((await recall(term, plan.date, "missed")).status, 200);
+    assert.equal((await recall("not assigned", plan.date, "missed")).status, 404);
+    assert.equal((await recall(vocabulary, plan.date, "skip")).status, 400);
+    const retried = await (await recall(vocabulary, plan.date, "remembered")).json();
+    assert.deepEqual(retried.plan.recallDue, []);
 
     // Simulate an older volume and an organizer's prior edit.
+    db.exec("ALTER TABLE study_words DROP COLUMN reason");
     db.prepare("DELETE FROM catalog WHERE kind = 'word' AND id = ?").run("profit margin");
     db.prepare("UPDATE catalog SET payload = json_set(payload, '$.title', ?) WHERE kind = 'writing' AND id = 'w1'").run("Local workshop title");
     db.close();
@@ -102,12 +111,22 @@ test("registration, placement, exam profile, and daily progress persist across s
     assert.equal((await api(endpoint("today", "PATCH", { term: vocabulary, date: plan.date, done: true }, second))).status, 409);
     const next = await (await api(endpoint("today", "GET", undefined, second))).json();
     assert.equal(next.plan.date, "2026-12-09");
+    assert.deepEqual(next.plan.recallDue.map(word => word.term).sort(), [...missed].sort());
+    assert.ok(next.plan.recallDue.every(word => word.themeId === "schedules"));
+    const resolved = await (await recall(missed[0], next.plan.date, "remembered", second)).json();
+    assert.ok(!resolved.plan.recallDue.some(word => word.term === missed[0]));
+    const moved = await (await recall(missed[1], next.plan.date, "missed", second)).json();
+    assert.ok(!moved.plan.recallDue.some(word => word.term === missed[1]));
     assert.ok(next.plan.assignments.some(word => word.review));
     assert.equal(next.plan.writing.id, "w-meetings-email");
     assert.equal(next.plan.speaking.id, "s-meetings-quick");
     assert.ok(next.plan.assignments.some(word => word.inTheme && word.themeId === "meetings"));
     assert.ok(next.plan.assignments.every(word => word.level === "A1"));
     assert.equal(new Set(next.plan.assignments.map(word => word.term)).size, 20);
+    time += 86400000;
+    const third = await (await api(endpoint("today", "GET", undefined, second))).json();
+    assert.ok(third.plan.recallDue.some(word => word.term === missed[1]));
+    assert.ok(!third.plan.recallDue.some(word => word.term === missed[0]));
     await api(endpoint("logout", "POST", {}, second));
     assert.equal((await api(endpoint("today", "GET", undefined, second))).status, 401);
   } finally {
