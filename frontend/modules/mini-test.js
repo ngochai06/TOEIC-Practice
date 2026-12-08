@@ -2,6 +2,7 @@ import { miniTests } from "../data/mini-tests.js";
 import { formatClock, remainingSeconds } from "./clock.js";
 import { byId, element } from "./common.js";
 import { captureAudio, microphoneAvailable, releaseMicrophone } from "./microphone.js";
+import { initPronunciation } from "./pronunciation.js";
 import { canSpeak, speakEnglish } from "./speech.js";
 
 const phaseLabels = {
@@ -142,7 +143,7 @@ export function initMiniTest() {
     releaseMicrophone(round.stream);
     const audio = await round.audio;
     if (exam?.round !== round) return;
-    exam.answers.push({ text, url: audio?.size ? URL.createObjectURL(audio) : undefined });
+    exam.answers.push(audio?.size ? { text, audio, url: URL.createObjectURL(audio) } : { text });
     round.phase = "between";
     round.message = message;
     renderRound();
@@ -187,7 +188,17 @@ export function initMiniTest() {
         player.src = submission.url;
         player.setAttribute("aria-label", `Nghe bài nói câu ${index + 1}`);
         player.onplay = () => window.speechSynthesis?.cancel();
-        details.append(element("h4", "Bài nói của bạn"), player);
+        const feedback = element("div", undefined, "pronunciation");
+        submission.pronunciation = initPronunciation(feedback, player);
+        submission.pronunciation.setReference(task.kind === "aloud" ? task.text : "");
+        const reviewVoice = () => submission.pronunciation.analyze(submission.audio);
+        if (details.open) reviewVoice();
+        else details.addEventListener("toggle", function analyzeWhenOpened() {
+          if (!details.open) return;
+          details.removeEventListener("toggle", analyzeWhenOpened);
+          reviewVoice();
+        });
+        details.append(element("h4", "Bài nói của bạn"), player, feedback);
       }
       const sample = element("p", task.sample);
       sample.className = "mini-copy";
@@ -238,7 +249,10 @@ export function initMiniTest() {
   byId("mini-restart").onclick = () => {
     stopPlayback();
     byId("mini-results").replaceChildren();
-    exam.answers.forEach(submission => { if (submission.url) URL.revokeObjectURL(submission.url); });
+    exam.answers.forEach(submission => {
+      submission.pronunciation?.reset();
+      if (submission.url) URL.revokeObjectURL(submission.url);
+    });
     exam = undefined;
     byId("mini-review").hidden = true;
     byId("mini-setup").hidden = false;

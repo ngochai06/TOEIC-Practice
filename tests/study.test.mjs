@@ -45,6 +45,21 @@ test("flashcards and suggested vocabulary have US IPA and Vietnamese meanings", 
     assert.ok(suggestions.every(item => item?.ipa && item.meaning));
   }
 });
+test("workplace themes connect graded bilingual vocabulary with relevant speaking and writing tasks", () => {
+  const topics = vocabularyDecks.filter(deck => deck.themeId);
+  assert.equal(topics.length, 17);
+  assert.equal(vocabulary.filter(word => word.referenceLevel).length, 185);
+  for (const deck of topics) {
+    const words = vocabulary.filter(word => word.deckId === deck.id);
+    assert.ok(words.length >= 25);
+    assert.ok(words.every(word => word.exampleVi && word.ipa && word.level));
+    for (const [mode, kind] of [["speaking", "quick"], ["speaking", "opinion"], ["writing", "email"], ["writing", "essay"]]) {
+      const prompt = prompts[mode].find(item => item.themeId === deck.themeId && item.kind === kind);
+      assert.ok(prompt, deck.id);
+      assert.ok(vocabularyForPrompt(prompt.id).every(word => word.themeId === deck.themeId), prompt.id);
+    }
+  }
+});
 test("every prompt has a resolvable format and task-appropriate time", () => {
   const ids = Object.values(prompts).flat().map(prompt => prompt.id);
   assert.equal(new Set(ids).size, ids.length);
@@ -105,7 +120,10 @@ test("dictation identifies omitted, repeated, and reordered words", () => {
   assert.deepEqual(reordered, { missing: ["today"], extra: ["today"] });
 });
 test("mini tests provide timed questions and complete model answers", () => {
-  assert.deepEqual(miniTests.map(set => [set.id, set.questions.length]), [["speaking", 5], ["writing", 3], ["speaking-b", 3], ["writing-b", 2]]);
+  assert.deepEqual(miniTests.map(set => [set.id, set.questions.length]), [
+    ["speaking", 5], ["writing", 3], ["speaking-b", 3], ["writing-b", 2],
+    ["speaking-c", 3], ["speaking-d", 3], ["writing-c", 3], ["writing-d", 3]
+  ]);
   assert.ok(miniTests.some(set => set.questions.some(task => task.photo?.alt)));
   for (const set of miniTests) {
     assert.ok(["speaking", "writing"].includes(set.mode));

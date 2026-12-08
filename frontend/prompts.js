@@ -1,4 +1,5 @@
 import { extraSpeaking, extraWriting } from "./data/extra-prompts.js";
+import { themedSpeaking, themedWriting } from "./data/themed-prompts.js";
 
 export const practiceFormats = {
   speaking: {
@@ -38,7 +39,8 @@ export const prompts = {
       question: "Do you prefer working on group assignments in person or online?",
       instruction: "Explain your choice using reasons and examples."
     },
-    ...extraSpeaking
+    ...extraSpeaking,
+    ...themedSpeaking
   ],
   writing: [
     {
@@ -65,6 +67,7 @@ export const prompts = {
       message: "We need volunteers to welcome visitors and answer questions at the campus fair. Please tell us when you can help and whether you have volunteered before.",
       instruction: "Reply to Mr. Chan. Include your availability, describe one relevant experience, and ask one question about the event."
     },
-    ...extraWriting
+    ...extraWriting,
+    ...themedWriting
   ]
 };

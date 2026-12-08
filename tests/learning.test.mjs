@@ -1,0 +1,127 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm, rmdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openDatabase } from "../backend/database.mjs";
+import { createLearningApi } from "../backend/learning-api.mjs";
+import { importCatalog, readCatalog } from "../backend/catalog.mjs";
+import { assessPlacement } from "../backend/placement.mjs";
+import { calendarDay, recommendedTarget, validDay } from "../backend/study-plan.mjs";
+
+const instant = Date.parse("2026-12-08T11:00:00Z");
+const password = "sample-password-2026";
+const endpoint = (action, method = "GET", data, cookie, origin = "https://practice.test") => new Request(`https://practice.test/api/learning/${action}`, {
+  method,
+  headers: { ...(data === undefined ? {} : { "Content-Type": "application/json" }), ...(cookie ? { Cookie: cookie } : {}), Origin: origin },
+  body: data === undefined ? undefined : JSON.stringify(data)
+});
+
+test("catalog imports keep existing entries and validate atomically", () => {
+  const db = openDatabase(":memory:");
+  try {
+    const seed = readCatalog(db);
+    assert.ok(seed.words.length >= 680);
+    assert.equal(seed.prompts.writing.length, 54);
+    const wrong = structuredClone(seed);
+    wrong.words[0].level = "Z9";
+    assert.throws(() => importCatalog(db, wrong), /hợp lệ/);
+    assert.deepEqual(readCatalog(db), seed);
+    const next = structuredClone(seed);
+    next.words[0].meaning = "Nghĩa đã cập nhật";
+    next.words.push({ ...seed.words[0], term: "another valid term" });
+    next.prompts.writing[0].title = "Updated title";
+    const updated = importCatalog(db, next);
+    assert.equal(updated.words.find(word => word.term === seed.words[0].term).meaning, "Nghĩa đã cập nhật");
+    assert.equal(updated.words.length, seed.words.length + 1);
+    assert.equal(updated.prompts.writing[0].title, "Updated title");
+  } finally { db.close(); }
+});
+
+test("registration, placement, exam profile, and daily progress persist across sessions and database reopen", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "toeic-learning-"));
+  const file = join(folder, "test.sqlite");
+  let db = openDatabase(file);
+  let time = instant;
+  let api = createLearningApi(db, { now: () => time });
+  const email = "learner@example.test";
+  try {
+    assert.equal((await api(endpoint("today"))).status, 401);
+    assert.equal((await api(endpoint("register", "POST", { email, password }, null, "https://other.test"))).status, 403);
+    const register = await api(endpoint("register", "POST", { email, password }));
+    assert.equal(register.status, 201);
+    const header = register.headers.get("set-cookie");
+    assert.match(header, /HttpOnly; SameSite=Lax.*; Secure/);
+    const session = header.split(";")[0];
+    assert.notEqual(db.prepare("SELECT password_hash FROM users").get().password_hash, password);
+    assert.notEqual(db.prepare("SELECT token_hash FROM sessions").get().token_hash, session.split("=")[1]);
+    const placement = await (await api(endpoint("placement", "GET", undefined, session))).json();
+    assert.equal(placement.questions.length, 15);
+    assert.deepEqual(Object.keys(placement.questions[0]).sort(), ["choices", "id", "question"]);
+    assert.equal((await api(endpoint("placement", "POST", { answers: [] }, session))).status, 400);
+    assert.equal((await api(endpoint("placement", "POST", { answers: Array(15).fill(0) }, session))).status, 200);
+    const profile = await api(endpoint("profile", "PUT", {
+      level: "A1", examDate: "2027-02-08", zone: "Asia/Ho_Chi_Minh", focus: "writing", target: null
+    }, session));
+    assert.equal(profile.status, 200);
+    const { plan } = await (await api(endpoint("today", "GET", undefined, session))).json();
+    assert.equal(plan.date, "2026-12-08");
+    assert.equal(plan.target, 20);
+    assert.equal(plan.assignments.length, 20);
+    assert.ok(plan.assignments.every(word => word.level === "A1"));
+    assert.ok(plan.assignments.every(word => word.themeId === "schedules" && word.inTheme));
+    assert.equal(plan.writing.id, "w-schedules-email");
+    assert.equal(plan.speaking.id, "s-schedules-quick");
+    assert.equal(plan.timeline.length, 3);
+    const vocabulary = plan.assignments[0].term;
+    const marked = await api(endpoint("today", "PATCH", { term: vocabulary, date: plan.date, done: true }, session));
+    assert.equal(marked.status, 200);
+    const data = await marked.json();
+    assert.ok(data.plan.assignments[0].done);
+    assert.ok(data.learned.includes(vocabulary));
+    const reviewed = await api(endpoint("today", "PATCH", { term: vocabulary, date: plan.date, remembered: true }, session));
+    assert.equal(reviewed.status, 200);
+    assert.equal(db.prepare("SELECT stage FROM learned_words WHERE term = ?").get(vocabulary).stage, 1);
+
+    // Simulate an older volume and an organizer's prior edit.
+    db.prepare("DELETE FROM catalog WHERE kind = 'word' AND id = ?").run("profit margin");
+    db.prepare("UPDATE catalog SET payload = json_set(payload, '$.title', ?) WHERE kind = 'writing' AND id = 'w1'").run("Local workshop title");
+    db.close();
+    db = openDatabase(file);
+    assert.ok(readCatalog(db).words.some(word => word.term === "profit margin"));
+    assert.equal(readCatalog(db).prompts.writing.find(prompt => prompt.id === "w1").title, "Local workshop title");
+    api = createLearningApi(db, { now: () => time });
+    const login = await api(endpoint("login", "POST", { email, password }));
+    assert.equal(login.status, 200);
+    const second = login.headers.get("set-cookie").split(";")[0];
+    const again = await (await api(endpoint("today", "GET", undefined, second))).json();
+    assert.deepEqual(again.plan.assignments, data.plan.assignments);
+    const other = await api(endpoint("register", "POST", { email: "other@example.test", password }));
+    assert.deepEqual(await (await api(endpoint("today", "GET", undefined, other.headers.get("set-cookie").split(";")[0]))).json(), { plan: null });
+    time += 86400000;
+    assert.equal((await api(endpoint("today", "PATCH", { term: vocabulary, date: plan.date, done: true }, second))).status, 409);
+    const next = await (await api(endpoint("today", "GET", undefined, second))).json();
+    assert.equal(next.plan.date, "2026-12-09");
+    assert.ok(next.plan.assignments.some(word => word.review));
+    assert.equal(next.plan.writing.id, "w-meetings-email");
+    assert.equal(next.plan.speaking.id, "s-meetings-quick");
+    assert.ok(next.plan.assignments.some(word => word.inTheme && word.themeId === "meetings"));
+    assert.ok(next.plan.assignments.every(word => word.level === "A1"));
+    assert.equal(new Set(next.plan.assignments.map(word => word.term)).size, 20);
+    await api(endpoint("logout", "POST", {}, second));
+    assert.equal((await api(endpoint("today", "GET", undefined, second))).status, 401);
+  } finally {
+    db.close();
+    await rm(file, { force: true });
+    await rmdir(folder).catch(() => {});
+  }
+});
+
+test("placement and calendar handle proficiency and local date boundaries", () => {
+  const answers = [0, 1, 2, 2, 0, 1, 1, 0, 2, 1, 0, 2, 1, 0, 2];
+  assert.equal(assessPlacement(answers).level, "C1");
+  assert.equal(assessPlacement(answers.map((answer, i) => i < 6 ? answer : (answer + 1) % 3)).level, "A2");
+  assert.equal(calendarDay(Date.parse("2026-12-08T18:00:00Z"), "Asia/Ho_Chi_Minh"), "2026-12-09");
+  assert.equal(validDay("2027-02-29"), false);
+  assert.equal(recommendedTarget(62), 20);
+});

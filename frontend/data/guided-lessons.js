@@ -179,7 +179,7 @@ export const speakingGuides = {
       ["Mô tả hai chi tiết chính", "Chọn hai người hoặc vật nổi bật. Dùng be + V-ing cho hành động đang diễn ra."],
       ["Thêm một vị trí hoặc chi tiết nền", "Dùng on the left, next to hoặc in the background giúp người nghe hình dung bố cục."]
     ],
-    miniTask: miniTests[0].questions[1],
+    miniTask: miniTests.find(set => set.id === "speaking").questions[1],
     vocabulary: [
       ["side by side", "Dùng để tả hai người hoặc vật ở cạnh nhau.", "Two coworkers are standing side by side at the counter."],
       ["be stacked on", "Đổi be thành is hoặc are theo chủ ngữ, rồi nêu bề mặt đặt đồ.", "Several boxes are stacked on metal shelves."]
@@ -197,7 +197,7 @@ export const speakingGuides = {
       ["Khoanh thông tin cần trả lời", "Nếu người hỏi đến 10:30, tìm hoạt động sau giờ đó và trước mốc giới hạn trong câu hỏi."],
       ["Đọc đúng chi tiết", "Nêu tên hoạt động cùng giờ và phòng, tùy câu hỏi. Nếu cần sửa thông tin, đưa dữ kiện đúng ngay."]
     ],
-    miniTask: miniTests[0].questions[3],
+    miniTask: miniTests.find(set => set.id === "speaking").questions[3],
     vocabulary: [
       ["according to the schedule", "Dùng để dẫn thông tin từ lịch. Sau đó nói dữ kiện mà người nghe cần.", "According to the schedule, the Customer Service workshop starts at eleven thirty."],
       ["be held in", "Dùng khi chỉ phòng hoặc không gian tổ chức. Với sự kiện trong tương lai, dùng will be held in.", "The workshop will be held in Room 106."]

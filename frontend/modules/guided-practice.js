@@ -6,6 +6,7 @@ import { showVocabularyNotes } from "./vocabulary-notes.js";
 
 const promptById = new Map(Object.values(prompts).flat().map(prompt => [prompt.id, prompt]));
 const speakingRubric = "https://www.jp.ets.org/pdfs/toeic/toeic-speaking-writing-examinee-handbook.pdf#page=38";
+const themedEmails = prompts.writing.filter(prompt => prompt.themeId && prompt.kind === "email" && prompt.sample);
 
 const emailSteps = [
   ["2 phút · Đọc đề và gạch yêu cầu", "Xác định người nhận và mối quan hệ với bạn. Tách từng động từ yêu cầu như explain, propose hoặc ask rồi ghi một ý cụ thể cho mỗi yêu cầu."],
@@ -102,13 +103,22 @@ function practiceBlock(checks, href, action) {
 export function initGuidedPractice() {
   const emailSelect = byId("guide-email-topic");
   const speakingSelect = byId("guide-speaking-type");
-  emailSelect.replaceChildren(...guidedLessons.map(lesson => new Option(lesson.label, lesson.id)));
+  const emailTopics = document.createElement("optgroup");
+  emailTopics.label = "Đề theo chủ đề";
+  emailTopics.append(...themedEmails.map(prompt => new Option(prompt.title, prompt.id)));
+  emailSelect.replaceChildren(...guidedLessons.map(lesson => new Option(lesson.label, lesson.id)), emailTopics);
   speakingSelect.replaceChildren(...Object.entries(speakingGuides).map(([id, guide]) => new Option(guide.label, id)));
 
   function renderEmail() {
     const lesson = guidedLessons.find(candidate => candidate.id === emailSelect.value);
-    const material = lesson.email;
-    const prompt = promptById.get(material.promptId);
+    const prompt = promptById.get(lesson?.email.promptId ?? emailSelect.value);
+    const material = lesson?.email ?? {
+      requirements: ["Tách từng yêu cầu trong câu hướng dẫn và chọn chi tiết để trả lời từng ý.", "Giữ đúng tên người nhận, mốc thời gian và thông tin của đề."],
+      vocabulary: (prompt.terms ?? []).map(term => [term]),
+      sample: prompt.sample,
+      annotation: "Đối chiếu từng câu trong email mẫu với yêu cầu tiếng Anh ở đề. Tìm đâu là mục đích, đâu là thông tin cụ thể và người nhận cần làm gì tiếp theo.",
+      correction: ["Could you tell me when will the package arrive?", "Could you tell me when the package will arrive?", "Dùng trật tự chủ ngữ rồi đến động từ sau when trong câu hỏi gián tiếp."]
+    };
     const scenario = block("Đọc email và xác định yêu cầu");
     const mail = element("div");
     mail.className = "mail guide-stimulus";
@@ -173,8 +183,8 @@ export function initGuidedPractice() {
 
   return {
     openEmail(requestedPrompt) {
-      const lesson = guidedLessons.find(candidate => candidate.email.promptId === requestedPrompt) ?? dailySession().lesson;
-      emailSelect.value = lesson.id;
+      const lesson = guidedLessons.find(candidate => candidate.email.promptId === requestedPrompt);
+      emailSelect.value = lesson?.id ?? (themedEmails.some(prompt => prompt.id === requestedPrompt) ? requestedPrompt : dailySession().lesson.id);
       renderEmail();
     },
     openSpeaking(type) {

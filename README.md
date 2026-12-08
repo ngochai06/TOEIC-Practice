@@ -4,7 +4,53 @@ Phòng luyện Speaking & Writing có đồng hồ, ghi âm, lịch sử bài v�
 
 ## Chạy trên máy
 
-Dùng Node.js 22.9 trở lên. Mở terminal tại thư mục project và chạy `npm start`. Mở <http://127.0.0.1:4173>. Project dùng các API tích hợp trong Node và trình duyệt. Chạy `npm test` để kiểm tra các tuyến AI và logic tạo lịch, hoặc `npm run build` để tạo Worker triển khai.
+Dùng Node.js 22.13 trở lên, khuyến nghị bản 24 LTS. Chạy `npm start` và mở <http://127.0.0.1:4173>. Lần chạy đầu tự tạo `data/toeic.sqlite`. Chạy `npm test` để kiểm tra API, kho dữ liệu và lộ trình hoặc `npm run build` để tạo Worker.
+
+## Chạy với Docker và quản lý kho bài
+
+### Lần đầu trên Windows
+
+1. Cài và mở Docker Desktop với backend WSL 2. Đợi Docker Engine chạy rồi mở PowerShell mới. [Cài Docker Desktop trên Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [Docker và WSL 2](https://docs.docker.com/desktop/features/wsl/)
+2. Tại thư mục chứa `compose.yaml`, chạy:
+
+   ```powershell
+   Set-Location 'D:\MyProject\TOEIC-Practice'
+   docker compose version
+   docker compose up --build -d
+   docker compose ps
+   ```
+
+3. Khi dịch vụ `app` ở trạng thái chạy, mở <http://127.0.0.1:4173> và vào **Sổ luyện tập → Tài khoản và mục tiêu**. Tài khoản và kho bài khởi tạo tự động. Có thể xem lỗi bằng `docker compose logs app`.
+
+Lần sau chạy `docker compose up -d`. Sau khi cập nhật mã, dùng lại `docker compose up --build -d` để thêm bộ từ và đề mới vào SQLite. Khi cổng 4173 đang được dùng, chạy `$env:TOEIC_PORT = '4174'` trước lệnh Compose rồi mở <http://127.0.0.1:4174>.
+
+Dùng `docker compose down` để dừng ứng dụng và giữ SQLite trên volume `toeic-data`. Thư viện từ, đề Speaking/Writing, đề mini, tài khoản và tiến độ học từ hôm nay nằm trong cơ sở dữ liệu. Bản Worker tĩnh dùng kho mặc định đóng gói và chế độ khách. [Cách Docker lưu volume](https://docs.docker.com/reference/compose-file/volumes)
+
+### Xuất và nhập nội dung
+
+Để sửa hoặc thêm nội dung, xuất kho JSON, sửa tệp rồi nhập lại:
+
+```sh
+docker compose exec app node scripts/catalog.mjs export /tmp/catalog.json
+docker compose cp app:/tmp/catalog.json ./catalog.json
+docker compose cp ./catalog.json app:/tmp/catalog.json
+docker compose exec app node scripts/catalog.mjs import /tmp/catalog.json
+```
+
+Khi chạy Node trực tiếp, dùng `node scripts/catalog.mjs export catalog.json` và `node scripts/catalog.mjs import catalog.json`. Giữ nguyên `id` của đề và `term` của từ cần cập nhật để giữ liên kết với tiến độ. Tệp xuất gồm `decks`, `words`, `prompts` và `miniTests`. Lệnh nhập cập nhật hoặc thêm bản ghi trong một giao dịch. Tải lại trang để lấy nội dung mới.
+
+Compose mặc định chỉ mở cổng trên máy hiện tại. Khi triển khai qua reverse proxy HTTPS, đặt `PUBLIC_ORIGIN` đúng địa chỉ công khai và `COOKIE_SECURE=1` cho máy chủ Node.
+
+## Học theo tài khoản
+
+1. Vào **Sổ luyện tập → Tài khoản và mục tiêu**. Tạo tài khoản hoặc đăng nhập bằng email và mật khẩu.
+2. Chọn A1–C1 hoặc làm 15 câu xếp lớp về từ vựng, ngữ pháp và đọc hiểu tình huống. Kết quả là gợi ý điểm bắt đầu trong ứng dụng.
+3. Chọn ngày thi và kỹ năng ưu tiên. Khi còn 31–75 ngày lúc lập kế hoạch, ứng dụng mặc định 20 mục/ngày. Có thể tự đặt 1–40 mục. Số mục thực tế phụ thuộc lượng từ phù hợp trong kho. Khi còn ít từ mới, danh sách ưu tiên ôn lại.
+4. Mở **Từ vựng hôm nay**, đọc IPA, nghĩa và ví dụ, rồi đánh dấu từng mục. Mỗi ngày xoay một chủ đề công việc và chọn đề Speaking/email cùng chủ đề. Mục bổ trợ giúp đủ khối lượng theo cấp độ và xen các từ đến hạn ôn. Khi xong, bạn có thể ôn flashcard hoặc làm một trong hai đề.
+
+Kho từ nền tảng tham chiếu Oxford 3000. Với các chủ đề mới, mức CEFR-J được ghi khi mục từ khớp và mức luyện tập có thể cao hơn để phản ánh ngữ cảnh công việc. Phiên âm Mỹ được chuyển từ CMUdict, với một số cách đọc được chọn theo nghĩa. Nghĩa tiếng Việt và ví dụ do dự án biên soạn. [Oxford 3000 theo CEFR](https://www.oxfordlearnersdictionaries.com/external/pdf/wordlists/oxford-3000-5000/American_Oxford_3000_by_CEFR_level.pdf) · [CMUdict](https://github.com/cmusphinx/cmudict) · [Tra IPA tại Cambridge Dictionary](https://dictionary.cambridge.org/pronunciation/)
+
+The CEFR-J Wordlist Version 1.6. Compiled by Yukio Tono, Tokyo University of Foreign Studies. Retrieved on 08/12/2026. [CEFR-J Resources](https://www.cefr-j.org/download_eng.html)
 
 ## Kết nối GroqCloud
 
@@ -26,6 +72,14 @@ Cấu hình biến môi trường runtime của Site TOEIC với tên `GROQ_API_
 - Với bài Speaking đã lưu, chọn **Chép lời bằng Groq** để gửi âm thanh và lưu bản chép. Đọc hoặc sửa lời chép rồi gửi nhận xét. Khi đã có lời chép, lần gửi nhận xét dùng văn bản. Bạn cũng có thể yêu cầu góp ý ngay để web tự chép lời trước.
 - Nếu chưa cấu hình Groq và trình duyệt đã có mô hình tương thích với Chrome Prompt API, gia sư trên thiết bị dùng tiếng Anh và nhận bản chép do bạn nhập.
 
+## Chấm phát âm và ngữ điệu
+
+- **Luyện nói từ vựng**, **Nhại theo** và **Phòng luyện Speaking** tự phân tích bản ghi khi dừng micro. Với đề mini Speaking, phản hồi hiện khi xem lại câu đã ghi âm. Trình duyệt vẽ đường cao độ, ước lượng xu hướng cuối đoạn và đếm khoảng ngắt. Phân tích này chạy trên thiết bị và không cần khóa API.
+- Tạo tài nguyên **Speech** trong Azure Portal. Ở **Resource Management → Keys and Endpoint**, lấy **KEY 1** hoặc **KEY 2** cho `AZURE_SPEECH_KEY`, rồi lấy phần đầu của endpoint dạng `https://ten-tai-nguyen.cognitiveservices.azure.com` cho `AZURE_SPEECH_RESOURCE`. Nếu Azure chỉ hiện endpoint theo vùng, tạo tên miền riêng ở **Networking → Generate Custom Domain Name**. Lưu các biến trong `.env`, rồi chạy `docker compose up -d` hoặc khởi động lại `npm start`. Trên Worker, lưu khóa dưới dạng secret runtime. [Hướng dẫn endpoint Azure Speech](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-configure-azure-ad-auth)
+- Azure **Free F0** công bố 5 giờ âm thanh mỗi tháng cho nhận dạng thời gian thực. Giữ mặc định `AZURE_SPEECH_PROSODY=0` để chỉ yêu cầu chấm phát âm cơ bản, bao gồm từng từ và âm. Đặt `AZURE_SPEECH_PROSODY=1` nếu muốn yêu cầu thêm điểm ngữ điệu và trọng âm từ Azure. Microsoft tính điểm này như một phần bổ sung. [Bảng giá Speech](https://azure.microsoft.com/pricing/details/speech/) · [Các điểm chấm bổ sung](https://learn.microsoft.com/azure/ai-services/speech-service/pronunciation-assessment-tool#pricing)
+- Trong **Luyện nói từ vựng**, chọn đọc từ hoặc câu mẫu. Trong **Nghe và nhại**, chuyển sang **Nhại theo**. Trong phòng Speaking, chọn **Đọc thành tiếng**. Bật **Tự chấm phát âm qua Azure Speech** để gửi bản ghi và nội dung mẫu khi ghi xong. Kết quả gồm phát âm, độ trôi chảy, mức đọc đủ và phản hồi từng từ nếu dịch vụ có dữ liệu.
+- Azure chấm đoạn đọc tiếng Anh Mỹ tối đa 30 giây và tính theo [hạn mức của Azure Speech](https://azure.microsoft.com/pricing/details/cognitive-services/speech-services/). Bài nói tự do và bản ghi dài vẫn được đo cao độ và khoảng ngắt tại chỗ. [Tài liệu chấm phát âm của Azure Speech](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-speech-to-text-short#pronunciation-assessment-parameters)
+
 ## Cấu trúc thư mục
 
 - `frontend/` chứa các trang, giao diện phòng luyện và kho IndexedDB tương thích với lịch sử cũ.
@@ -37,18 +91,18 @@ Cấu hình biến môi trường runtime của Site TOEIC với tên `GROQ_API_
 
 ## Dữ liệu luyện tập
 
-- **Danh sách từ** có 176 từ và cụm từ kèm IPA tiếng Anh Mỹ, nghĩa tiếng Việt và ví dụ. Học theo chủ đề, đánh dấu từng mục, lọc **Đã học** hoặc chuyển sang **Ôn từ đã học bằng flashcard**. Các từ từng được đánh giá trong flashcard cũng xuất hiện trong danh sách đã học.
-- **Từ vựng hôm nay** chọn 6 cụm theo một tình huống công việc. Khi đánh dấu xong 6 cụm, chọn **Học viết email** hoặc **Học Speaking** để xem cách dùng cụm từ, lỗi thường gặp, bài mẫu và đề có bấm giờ. Hai bài hướng dẫn cũng mở trực tiếp từ menu Sổ luyện tập.
+- **Danh sách từ** có 682 từ và cụm từ trong kho mặc định, kèm IPA tiếng Anh Mỹ, nghĩa tiếng Việt và ví dụ. Có 17 bộ chủ đề mới, lọc theo cấp độ và nút **Ôn từ đã học bằng flashcard**.
+- **Từ vựng hôm nay** chọn theo hồ sơ khi có tài khoản và ngày thi. Chế độ khách có 6 cụm theo một tình huống công việc, nối với nội dung hướng dẫn email và Speaking.
 - **Học viết email** hướng dẫn chia 10 phút, tách từng yêu cầu, tổ chức email và sửa câu thiếu rõ ràng hoặc thiếu lịch sự. **Học Speaking** có hướng dẫn cho cả năm dạng câu, bài mẫu và checklist tự rà soát. [Tiêu chí ETS trong sổ tay thí sinh](https://www.eu.ets.org/pdfs/toeic/toeic-speaking-writing-examinee-handbook.pdf)
 - **Flashcard** có hai chiều và phạm vi ôn tất cả từ hoặc chỉ từ đã học. Nhấn `Enter` để lật hoặc qua thẻ, `Ctrl` để nghe và `Alt` để xem đáp án. Khi nhấn `Ctrl` hay `Alt`, nhấn rồi thả riêng phím đó. Qua thẻ bằng `Enter` hoặc **Bỏ qua** giữ nguyên lịch ôn của thẻ.
 - **Luyện nói từ** dùng giọng tiếng Anh của trình duyệt để đọc từ và câu mẫu. Cần HTTPS hoặc localhost và quyền micro để ghi âm. Bản ghi dùng để nghe lại trong phiên luyện. Khi có cấu hình Groq, bạn có thể chọn gửi bản ghi để đối chiếu lời chép với từ đang luyện.
-- **Luyện dịch câu** có 96 câu dùng được theo cả hai chiều Anh–Việt và Việt–Anh. Tự đối chiếu với bản dịch tham khảo rồi đánh dấu câu cần ôn.
-- **Điền cụm từ** dùng 176 câu ví dụ. Câu làm sai hoặc đã xem gợi ý hay đáp án được lưu trong mục **Ôn câu sai**. Trả lời đúng khi tự nhớ được cụm từ để bỏ câu khỏi danh sách.
-- **Nghe và nhại** có 96 câu, ba tốc độ và danh sách giọng tiếng Anh do trình duyệt cung cấp. Bài chép chính tả so khớp thứ tự từ và bỏ qua hoa thường, dấu câu. Có thể ghi âm giọng nhại và nghe lại trong phiên.
-- **Phòng luyện có bấm giờ** có 20 đề Speaking và 20 đề Writing. Speaking có ba dạng đọc thành tiếng, trả lời câu hỏi và nêu ý kiến. Writing có email 10 phút và bài luận 30 phút. Các đề mới có bài mẫu hoặc dàn ý để xem lại sau khi nộp.
-- **Đề mini TOEIC** có hai bộ Speaking và hai bộ Writing. Từng câu tự nộp khi hết giờ, sau đó có thể so với bài mẫu và tiêu chí tự kiểm tra khi kết thúc đề. Writing dùng thời lượng rút gọn. Bài làm và bản ghi đề mini được giữ trong lần mở trang hiện tại.
+- **Luyện dịch câu** có 602 câu mặc định dùng được theo cả hai chiều Anh–Việt và Việt–Anh. Tự đối chiếu với bản dịch tham khảo rồi đánh dấu câu cần ôn.
+- **Điền cụm từ** dùng 682 câu ví dụ mặc định. Câu làm sai hoặc đã xem gợi ý hay đáp án được lưu trong mục **Ôn câu sai**. Trả lời đúng khi tự nhớ được cụm từ để bỏ câu khỏi danh sách.
+- **Nghe và nhại** có 602 câu mặc định, ba tốc độ và danh sách giọng tiếng Anh do trình duyệt cung cấp. Bài chép chính tả so khớp thứ tự từ và bỏ qua hoa thường, dấu câu. Có thể ghi âm giọng nhại và nghe lại trong phiên.
+- **Phòng luyện có bấm giờ** có 54 đề Speaking và 54 đề Writing. Speaking có ba dạng đọc thành tiếng, trả lời câu hỏi và nêu ý kiến. Writing có email 10 phút và bài luận 30 phút. Các đề mới có bài mẫu hoặc dàn ý để xem lại sau khi nộp.
+- **Đề mini TOEIC** có bốn bộ Speaking và bốn bộ Writing. Từng câu tự nộp khi hết giờ, sau đó có thể so với bài mẫu và tiêu chí tự kiểm tra khi kết thúc đề. Writing dùng thời lượng rút gọn. Bài làm và bản ghi đề mini được giữ trong lần mở trang hiện tại.
 
-Bài viết, bản ghi của phòng bấm giờ, bản chép lời và nhận xét đã lưu nằm trong IndexedDB. Danh sách từ đã học, lịch ôn thẻ, đánh dấu bài dịch, lộ trình và hội thoại được lưu trên cùng trình duyệt. Lộ trình 1–8 tuần phân bổ thời gian cho từ vựng và bài thực hành. AI nhận xét nội dung bài nói qua bản chép lời.
+Bài viết, bản ghi, bản chép lời và nhận xét đã lưu nằm trong IndexedDB của trình duyệt. Các chế độ luyện cũ dùng bộ nhớ trình duyệt riêng cho chế độ khách và từng tài khoản. Kế hoạch theo ngày thi, danh sách từ hôm nay và kết quả ôn của nhóm hôm nay đồng bộ qua SQLite khi đăng nhập. Đăng xuất để xem lại dữ liệu đã lưu khi học ở chế độ khách.
 
 ### Ảnh trong giao diện
 

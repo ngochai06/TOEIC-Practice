@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sổ luyện tập · TOEIC Practice Room</title><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./study.css"><script type="module" src="./modules/study.js"></script></head>
+<title>Sổ luyện tập · TOEIC Practice Room</title><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./study.css"><script type="module" src="./modules/start.js"></script></head>
 <body><header class="topbar"><div class="topbar-inner"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Practice Room<span class="brand-subtitle">TOEIC SPEAKING &amp; WRITING</span></span></a><a class="button subtle" href="./">Phòng luyện</a></div></header>
 <main class="container study-container">
   <div class="intro page-banner"><div><h1>Sổ luyện tập</h1><p>Học từ trong ngữ cảnh, luyện từng kỹ năng và làm đề TOEIC mini.</p></div><img src="./assets/study-desk.jpg" alt="" width="1000" height="563"></div>
@@ -26,6 +26,7 @@
       </div>
       <div class="study-nav-group" data-label="Hỗ trợ học">
         <h2>Hỗ trợ học</h2>
+        <a href="#account"><span class="nav-glyph" aria-hidden="true">◎</span><span class="nav-label">Tài khoản và mục tiêu</span></a>
         <a href="#plan"><span class="nav-glyph" aria-hidden="true">✓</span><span class="nav-label">Lộ trình</span></a>
         <a href="#tutor"><span class="nav-glyph" aria-hidden="true">✦</span><span class="nav-label">Gia sư AI</span></a>
       </div>
@@ -44,15 +45,18 @@
       </div>
       <progress id="daily-progress" max="6" value="0" aria-label="Tiến độ từ vựng hôm nay"></progress>
       <p class="practice-count" id="daily-count" role="status"></p>
+      <p class="practice-note" id="daily-mix" hidden></p>
       <div id="daily-next-top"><div class="daily-next" id="daily-next" hidden>
         <p><strong>Đã hoàn thành nhóm từ hôm nay.</strong> Chọn một bài hướng dẫn để áp dụng vào tình huống công việc.</p>
-        <div class="actions"><a class="button primary" href="#guide-email">Học viết email</a><a class="button subtle" href="#guide-speaking">Học Speaking</a></div>
+        <div class="actions"><button class="button primary" id="daily-flashcards" type="button">Ôn flashcard hôm nay</button><a id="daily-writing" class="button subtle" href="#guide-email">Học viết email</a><a id="daily-speaking" class="button subtle" href="#guide-speaking">Học Speaking</a></div>
       </div></div>
+      <a id="daily-personalize" class="text-button" href="#account">Đặt mục tiêu đến ngày thi</a>
     </div>
     <details class="practice-options" open><summary>Chủ đề, tìm kiếm và trạng thái học</summary>
       <div class="practice-fields word-list-filters">
         <label>Bộ từ<select id="word-list-deck"></select></label>
         <label>Tìm từ hoặc nghĩa<input type="search" id="word-list-search" placeholder="Ví dụ: gia hạn"></label>
+        <label>Trình độ<select id="word-list-level"></select></label>
         <label>Trạng thái<select id="word-list-mode"><option value="all">Tất cả từ</option><option value="today">Từ của hôm nay</option><option value="learned">Đã học</option><option value="new">Chưa học</option></select></label>
       </div>
     </details>
@@ -85,6 +89,47 @@
   </article>
 </section>
 
+<section id="account" aria-labelledby="account-heading" hidden>
+  <article class="card panel guide-panel">
+    <h2 id="account-heading">Tài khoản và mục tiêu TOEIC</h2>
+    <p id="account-unavailable" hidden>Tài khoản và lộ trình theo ngày cần bản chạy bằng Node.js hoặc Docker. Các bài luyện vẫn mở từ menu Sổ luyện tập.</p>
+    <form id="account-auth" hidden>
+      <p>Đăng nhập để lưu mục tiêu và tiến độ từ vựng mỗi ngày giữa các thiết bị.</p>
+      <div class="practice-fields account-fields">
+        <label>Email<input class="practice-input" id="account-email" type="email" autocomplete="username" maxlength="254" required></label>
+        <label>Mật khẩu<input class="practice-input" id="account-password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label>
+      </div>
+      <div class="actions"><button type="submit" class="button primary" value="login">Đăng nhập</button><button type="submit" class="button subtle" value="register">Tạo tài khoản</button></div>
+      <p class="practice-note">Dùng tối thiểu 10 ký tự cho mật khẩu.</p>
+    </form>
+    <div id="account-signed-in" hidden>
+      <div class="word-list-bar"><p id="account-identity"></p><button type="button" class="button subtle" id="account-logout">Đăng xuất</button></div>
+      <form id="account-profile" class="guide-block">
+        <h3>Đặt ngày thi và trình độ hiện tại</h3>
+        <div class="practice-fields account-fields">
+          <label>Trình độ<select id="account-level" required></select></label>
+          <label>Ngày dự định thi<input class="practice-input" id="account-exam" type="date" required></label>
+          <label>Ưu tiên<select id="account-focus"><option value="both">Speaking và Writing</option><option value="speaking">Speaking</option><option value="writing">Writing</option></select></label>
+          <label>Số mục từ mỗi ngày<input class="practice-input" id="account-target" type="number" min="1" max="40" placeholder="Tự đề xuất theo ngày thi"></label>
+        </div>
+        <div class="actions"><button class="button primary" type="submit">Lưu lộ trình</button><button class="button subtle" type="button" id="account-test">Chưa biết trình độ · Làm bài test</button></div>
+      </form>
+      <form id="account-placement" class="guide-block" hidden>
+        <h3 tabindex="-1" id="placement-heading">Bài test đầu vào</h3>
+        <p class="practice-note">15 câu về từ vựng, ngữ pháp và đọc hiểu tình huống. Kết quả dùng để gợi ý nơi bắt đầu trong ứng dụng.</p>
+        <div id="placement-questions"></div>
+        <div class="actions"><button class="button primary" type="submit">Xem trình độ gợi ý</button><button class="button subtle" type="button" id="placement-cancel">Quay lại chọn trình độ</button></div>
+      </form>
+      <div id="account-plan" class="guide-block" hidden>
+        <h3>Lộ trình đến ngày thi</h3><p id="account-plan-summary"></p><ol id="account-plan-timeline" class="guide-steps"></ol>
+        <p class="practice-note">Nhóm hằng ngày có thể gồm từ mới và từ ôn. Nếu đã đánh dấu từ, nhóm đang học được giữ đến hết ngày khi bạn đổi mục tiêu.</p>
+        <a class="button primary" href="#words/today">Mở từ vựng hôm nay</a>
+      </div>
+    </div>
+    <p class="practice-note" id="account-message" role="status"></p>
+  </article>
+</section>
+
 <section id="vocab" class="columns" aria-labelledby="vocab-heading" hidden>
   <article class="card panel">
     <h2 id="vocab-heading">Flashcard từ vựng</h2>
@@ -94,7 +139,8 @@
       <label>Tìm từ hoặc nghĩa<input id="card-search" type="search" placeholder="Ví dụ: hoàn tiền"></label>
       <label>Chiều thẻ<select id="card-direction"><option value="en-vi">Anh → Việt</option><option value="vi-en">Việt → Anh</option></select></label>
       <label>Chế độ<select id="card-mode"><option value="due">Ôn thẻ đến lượt</option><option value="all">Xem tất cả thẻ</option></select></label>
-      <label>Phạm vi<select id="card-scope"><option value="all">Tất cả từ</option><option value="learned">Chỉ từ đã học</option></select></label>
+      <label>Phạm vi<select id="card-scope"><option value="all">Tất cả từ</option><option value="learned">Chỉ từ đã học</option><option value="today">Từ của hôm nay</option></select></label>
+      <label>Trình độ<select id="card-level"></select></label>
     </div>
     </details>
     <p class="practice-count" id="card-count" aria-live="polite"></p>
@@ -173,6 +219,7 @@
       <button class="button subtle" id="shadow-record">Ghi âm giọng của bạn</button>
       <p class="practice-note" id="shadow-note" role="status"></p>
       <audio class="speech-playback" id="shadow-playback" controls aria-label="Nghe lại phần nhại của bạn" hidden></audio>
+      <div id="shadow-pronunciation" class="pronunciation"></div>
     </div>
     <div class="actions practice-pagination"><button class="button subtle" id="listening-previous">Câu trước</button><button class="button subtle" id="listening-next">Câu sau</button></div>
     <p class="shortcut-note"><span><kbd>Ctrl</kbd> Nghe lại</span><span><kbd>Alt</kbd> Xem lời chép</span></p>
@@ -187,6 +234,7 @@
     <div class="practice-fields">
       <label>Bộ thẻ<select id="speaking-deck"></select></label>
       <label>Tốc độ giọng mẫu<select id="speech-rate"><option value="0.78">Chậm</option><option value="1" selected>Bình thường</option></select></label>
+      <label>Nội dung ghi âm<select id="speech-target"><option value="term">Từ hoặc cụm từ</option><option value="example">Câu mẫu</option></select></label>
     </div>
     </details>
     <p class="practice-count" id="speaking-count" aria-live="polite"></p>
@@ -199,10 +247,11 @@
       <button class="button subtle" id="speech-transcribe" hidden>Gửi bản ghi tới Groq để đối chiếu</button>
       <p id="speech-transcript" lang="en" hidden></p><p class="practice-note" id="speech-comparison" role="status"></p>
     </div>
+    <div id="speech-pronunciation" class="pronunciation"></div>
     <div class="actions practice-pagination"><button class="button subtle" id="speech-previous">Từ trước</button><button class="button subtle" id="speech-next">Từ sau</button></div>
     <p class="shortcut-note"><span><kbd>Enter</kbd> Qua từ</span><span><kbd>Ctrl</kbd> Nghe lại</span></p>
   </article>
-  <aside class="side"><h2>Nghe, nhắc lại, tự đối chiếu</h2><p>Nghe từ ở tốc độ chậm, đọc lại rồi tự nghe bản ghi. Sau đó thử đọc cả câu mẫu.</p><p>Bản ghi được giữ trong phiên luyện cho từ đang mở. Nếu gửi tới Groq, bạn sẽ xem được lời máy nhận dạng để tự đối chiếu.</p></aside>
+  <aside class="side"><h2>Nghe và đọc theo</h2><p>Nghe mẫu, chọn mục muốn đọc rồi ghi âm. Sau khi dừng, xem đường cao độ và nghe lại chỗ lên xuống giọng. Thử đọc cả câu để luyện ngắt và nhấn theo nhóm ý.</p></aside>
 </section>
 
 <section id="translate" class="columns" aria-labelledby="translate-heading" hidden>

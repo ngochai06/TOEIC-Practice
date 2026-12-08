@@ -3,6 +3,7 @@ import { byId } from "./common.js";
 import { fillDeckSelect } from "./decks.js";
 import { dictationDifference, englishWords } from "./english-answer.js";
 import { captureAudio, microphoneAvailable, releaseMicrophone } from "./microphone.js";
+import { initPronunciation } from "./pronunciation.js";
 import { canSpeak, fillEnglishVoices, speakEnglish } from "./speech.js";
 import { showVocabularyNotes } from "./vocabulary-notes.js";
 
@@ -19,6 +20,7 @@ export function initListening() {
   const extra = byId("dictation-extra");
   const record = byId("shadow-record");
   const playback = byId("shadow-playback");
+  const pronunciation = initPronunciation(byId("shadow-pronunciation"), playback);
   const recordingNote = byId("shadow-note");
   const speechNote = byId("listening-speech-note");
   const previous = byId("listening-previous");
@@ -45,6 +47,7 @@ export function initListening() {
 
   function leave() {
     window.speechSynthesis?.cancel();
+    pronunciation.reset();
     const attempt = take;
     take = undefined;
     if (attempt) {
@@ -66,6 +69,7 @@ export function initListening() {
     const shadowing = mode.value === "shadow";
     const pool = bilingualExamples.filter(item => deck.value === "all" || item.deckId === deck.value);
     current = pool[index];
+    pronunciation.setReference(shadowing ? current.example : "");
     byId("listening-count").textContent = `${index + 1} / ${pool.length} câu · ${current.deckLabel}`;
     byId("listening-transcript").textContent = current.example;
     byId("listening-meaning").textContent = current.exampleVi;
@@ -117,8 +121,8 @@ export function initListening() {
       attempt.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (take !== attempt) { releaseMicrophone(attempt.stream); return; }
       attempt.capture = captureAudio(attempt.stream);
-      attempt.timer = setTimeout(() => { attempt.capture.stop(); updateRecording(); }, 30000);
-      recordingNote.textContent = "Đang ghi âm. Bản ghi tự dừng sau 30 giây.";
+      attempt.timer = setTimeout(() => { attempt.capture.stop(); updateRecording(); }, 29000);
+      recordingNote.textContent = "Đang ghi âm. Bản ghi tự dừng sau 29 giây.";
       updateRecording();
       const audio = await attempt.capture.result;
       stopTake(attempt);
@@ -128,6 +132,7 @@ export function initListening() {
       playback.src = attempt.url;
       playback.hidden = false;
       recordingNote.textContent = "Nghe lại và so sánh nhịp, trọng âm và cách ngắt câu.";
+      pronunciation.analyze(audio);
     } catch (error) {
       if (take !== attempt) return;
       leave();

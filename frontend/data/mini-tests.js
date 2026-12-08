@@ -1,4 +1,5 @@
 import { prompts } from "../prompts.js";
+import { themedPromptId } from "./themed-prompts.js";
 
 const photo = {
   src: "./assets/office-supply-room.jpg",
@@ -12,6 +13,25 @@ const shortNotice = prompts.speaking.find(prompt => prompt.id === "s15");
 const damagedDelivery = prompts.writing.find(prompt => prompt.id === "w5");
 const invoiceError = prompts.writing.find(prompt => prompt.id === "w7");
 
+function themedMini(id, mode, label, themes) {
+  const speaking = mode === "speaking";
+  const kind = speaking ? "quick" : "email";
+  return {
+    id, mode, label,
+    questions: themes.map(theme => {
+      const prompt = prompts[mode].find(item => item.id === themedPromptId(mode, theme, kind));
+      return {
+        title: prompt.title, instruction: prompt.instruction,
+        text: speaking ? prompt.question : `From: ${prompt.sender}\nSubject: ${prompt.subject}\n\n${prompt.message}`,
+        ...(speaking ? { prepare: 3 } : {}), respond: speaking ? 30 : 300, sample: prompt.sample,
+        checks: speaking
+          ? ["Trả lời thẳng bằng một câu đầy đủ.", "Thêm chi tiết có ích cho tình huống và nói rõ từ khóa."]
+          : ["Đánh dấu từng yêu cầu bằng một chi tiết cụ thể trong thư.", "Soát cách xưng hô, ngày giờ, số lượng và yêu cầu gửi người nhận."]
+      };
+    })
+  };
+}
+
 export const miniTests = [
   {
     id: "speaking",
@@ -20,6 +40,7 @@ export const miniTests = [
     questions: [
       {
         title: "Đọc thành tiếng",
+        kind: "aloud",
         instruction: "Read the announcement aloud.",
         text: reading,
         prepare: 45, respond: 45,
@@ -100,6 +121,7 @@ export const miniTests = [
     questions: [
       {
         title: "Đọc thông báo xe đưa đón",
+        kind: "aloud",
         instruction: readShuttle.instruction,
         text: readShuttle.question,
         prepare: 45, respond: 45,
@@ -146,5 +168,9 @@ export const miniTests = [
         checks: ["Nêu rõ khoản bị tính sai và cung cấp chi tiết đối chiếu.", "Yêu cầu gửi lại hóa đơn với giọng lịch sự và thời điểm phù hợp."]
       }
     ]
-  }
+  },
+  themedMini("speaking-c", "speaking", "Speaking C · Lịch hẹn, cuộc họp và dự án", ["schedules", "meetings", "projects"]),
+  themedMini("speaking-d", "speaking", "Speaking D · Tuyển dụng, đào tạo và công tác", ["recruitment", "training", "business-travel"]),
+  themedMini("writing-c", "writing", "Writing C · Đặt hàng, giao nhận và hóa đơn", ["orders", "shipping", "billing"]),
+  themedMini("writing-d", "writing", "Writing D · Hỗ trợ, sự kiện và dịch vụ ăn uống", ["technology", "events", "catering"])
 ];

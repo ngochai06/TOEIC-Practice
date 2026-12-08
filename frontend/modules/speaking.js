@@ -4,6 +4,7 @@ import { byId } from "./common.js";
 import { fillDeckSelect } from "./decks.js";
 import { englishWords } from "./english-answer.js";
 import { captureAudio, microphoneAvailable, releaseMicrophone } from "./microphone.js";
+import { initPronunciation } from "./pronunciation.js";
 import { canSpeak, speakEnglish } from "./speech.js";
 
 export function transcriptIncludes(transcript, term) {
@@ -13,6 +14,7 @@ export function transcriptIncludes(transcript, term) {
 export function initSpeaking(engine) {
   const deck = byId("speaking-deck");
   const rate = byId("speech-rate");
+  const target = byId("speech-target");
   const listen = byId("speech-listen");
   const listenExample = byId("speech-listen-example");
   const record = byId("speech-record");
@@ -20,6 +22,7 @@ export function initSpeaking(engine) {
   const note = byId("recording-note");
   const result = byId("speech-result");
   const playback = byId("speech-playback");
+  const pronunciation = initPronunciation(byId("speech-pronunciation"), playback);
   const transcribe = byId("speech-transcribe");
   const transcript = byId("speech-transcript");
   const comparison = byId("speech-comparison");
@@ -54,6 +57,7 @@ export function initSpeaking(engine) {
   }
 
   function discardRecording() {
+    pronunciation.reset();
     const attempt = session;
     session = undefined;
     if (attempt) {
@@ -73,11 +77,16 @@ export function initSpeaking(engine) {
     updateControls();
   }
 
+  function readingText() {
+    return target.value === "example" ? pool[index].example : pool[index].term;
+  }
+
   function renderWord() {
     discardRecording();
     window.speechSynthesis?.cancel();
     lastWasExample = false;
     const item = pool[index];
+    pronunciation.setReference(readingText());
     byId("speaking-count").textContent = `${index + 1} / ${pool.length} từ và cụm từ`;
     byId("speech-topic").textContent = item.deckLabel;
     byId("speech-term").textContent = item.term;
@@ -101,7 +110,7 @@ export function initSpeaking(engine) {
   async function startRecording() {
     discardRecording();
     window.speechSynthesis?.cancel();
-    const attempt = { term: pool[index].term };
+    const attempt = { reference: readingText() };
     session = attempt;
     note.textContent = "Đang xin quyền dùng micro…";
     updateControls();
@@ -122,6 +131,7 @@ export function initSpeaking(engine) {
       result.hidden = false;
       note.textContent = "Đã ghi xong. Bạn có thể nghe lại bên dưới.";
       updateControls();
+      pronunciation.analyze(audio);
     } catch (error) {
       if (session !== attempt) return;
       if (attempt.capture) failRecording("Bản ghi bị gián đoạn. Hãy thử ghi lại.");
@@ -162,9 +172,9 @@ export function initSpeaking(engine) {
       if (session !== attempt) return;
       transcript.textContent = spoken;
       transcript.hidden = false;
-      comparison.textContent = transcriptIncludes(spoken, attempt.term)
-        ? "Bản chép lời có cụm từ đích. Hãy nghe lại để tự kiểm tra trọng âm."
-        : "Chưa tìm thấy cụm từ đích trong bản chép lời. Hãy nghe lại và thử đọc chậm hơn.";
+      comparison.textContent = transcriptIncludes(spoken, attempt.reference)
+        ? "Bản chép lời có nội dung đang luyện."
+        : "Bản chép lời khác nội dung đang luyện. Hãy nghe lại để đối chiếu.";
     } catch (error) {
       if (session === attempt) comparison.textContent = error.message || "Chưa chép được lời. Hãy thử lại.";
     } finally {
@@ -175,6 +185,7 @@ export function initSpeaking(engine) {
     }
   };
   deck.onchange = () => { index = 0; selectPool(); renderWord(); };
+  target.onchange = renderWord;
   previous.onclick = () => { index--; renderWord(); };
   next.onclick = () => { index++; renderWord(); };
   selectPool();

@@ -1,6 +1,10 @@
-const databaseName = "toeic-practice-room";
+let databaseName = "toeic-practice-room";
 const storeName = "attempts";
 let opening;
+
+export function setAttemptUser(user) {
+  databaseName = user ? `toeic-practice-room-${user}` : "toeic-practice-room";
+}
 
 function openDatabase() {
   if (!opening) {

@@ -1,6 +1,9 @@
 import { topics } from "./topics.js";
 import { practiceTopics } from "./practice-topics.js";
 import { pronunciations } from "./pronunciations.js";
+import { foundation } from "./foundation.js";
+import { estimatedLevel } from "./levels.js";
+import { themeForDeck, workplaceDecks } from "./workplace-decks.js";
 
 export const groups = [
   {
@@ -213,9 +216,20 @@ export const groups = [
   }
 ];
 
-export const subjectDecks = [...practiceTopics, ...topics];
+export const subjectDecks = [...workplaceDecks, ...practiceTopics, ...topics, foundation];
 export const vocabularyDecks = [...groups, ...subjectDecks];
-export const vocabulary = vocabularyDecks.flatMap(deck => deck.words.map(([term, meaning, example, exampleVi, ipa]) => ({
-  deckId: deck.id, deckLabel: deck.label, term, ipa: ipa ?? pronunciations[term], meaning, example, exampleVi
+export const vocabulary = vocabularyDecks.flatMap(deck => deck.words.map(([term, meaning, example, exampleVi, ipa, level, referenceLevel]) => ({
+  deckId: deck.id, deckLabel: deck.label, term, ipa: ipa ?? pronunciations[term], meaning, example, exampleVi,
+  level: level ?? estimatedLevel(deck.id, term), themeId: themeForDeck(deck.id), referenceLevel
 })));
 export const bilingualExamples = vocabulary.filter(item => item.exampleVi);
+
+export function replaceVocabulary(decks, words) {
+  const rows = new Map(decks.map(deck => [deck.id, { id: deck.id, label: deck.label, themeId: deck.themeId, words: [] }]));
+  for (const word of words) rows.get(word.deckId).words.push([word.term, word.meaning, word.example, word.exampleVi, word.ipa, word.level, word.referenceLevel]);
+  groups.splice(0, groups.length, ...decks.filter(deck => deck.kind === "task").map(deck => rows.get(deck.id)));
+  subjectDecks.splice(0, subjectDecks.length, ...decks.filter(deck => deck.kind === "subject").map(deck => rows.get(deck.id)));
+  vocabularyDecks.splice(0, vocabularyDecks.length, ...groups, ...subjectDecks);
+  vocabulary.splice(0, vocabulary.length, ...words);
+  bilingualExamples.splice(0, bilingualExamples.length, ...words.filter(word => word.exampleVi));
+}

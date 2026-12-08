@@ -1,0 +1,167 @@
+import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { levels } from "../frontend/data/levels.js";
+import { readCatalog } from "./catalog.mjs";
+import { assessPlacement, placementQuestions } from "./placement.mjs";
+import { calendarDay, profileFor, saveProfile, todayPlan, updateWord, validDay } from "./study-plan.mjs";
+
+const derive = promisify(scrypt);
+const sessionAge = 30 * 86400;
+const sessionName = "toeic_session";
+const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
+const tokenHash = token => createHash("sha256").update(token).digest("hex");
+
+class RequestError extends Error {
+  constructor(message, status = 400) { super(message); this.status = status; }
+}
+
+async function readJson(request) {
+  if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json" || !request.body) {
+    throw new RequestError("Yêu cầu cần nội dung JSON.", 415);
+  }
+  const reader = request.body.getReader();
+  const parts = [];
+  let length = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > 8192) { await reader.cancel(); throw new RequestError("Dữ liệu quá lớn.", 413); }
+    parts.push(value);
+  }
+  try {
+    const value = JSON.parse(Buffer.concat(parts).toString("utf8"));
+    if (value && typeof value === "object" && !Array.isArray(value)) return value;
+  } catch { /* Report a validation error below. */ }
+  throw new RequestError("Dữ liệu gửi lên không hợp lệ.");
+}
+
+function cookieToken(request) {
+  return request.headers.get("cookie")?.match(/(?:^|;\s*)toeic_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+}
+
+function sessionCookie(request, token, maxAge, secure) {
+  const extra = secure || new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  return `${sessionName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${extra}`;
+}
+
+function credentials(input) {
+  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  const password = typeof input.password === "string" ? input.password : "";
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 10 || password.length > 128) {
+    throw new RequestError("Nhập email hợp lệ và mật khẩu từ 10 đến 128 ký tự.");
+  }
+  return { email, password };
+}
+
+export function createLearningApi(db, { now = Date.now, secure = false } = {}) {
+  const attempts = new Map();
+
+  function throttle(key, maximum) {
+    const timestamp = now();
+    for (const [item, window] of attempts) if (window.until <= timestamp) attempts.delete(item);
+    if (attempts.size >= 10000 && !attempts.has(key)) throw new RequestError("Quá nhiều yêu cầu. Hãy thử lại sau.", 429);
+    const record = attempts.get(key) ?? { count: 0, until: timestamp + 15 * 60000 };
+    if (record.count >= maximum) throw new RequestError("Quá nhiều lần thử. Hãy thử lại sau 15 phút.", 429);
+    record.count++;
+    attempts.set(key, record);
+  }
+
+  function payload(user) {
+    if (!user) return { user: null, profile: null, placement: null };
+    const suggested = db.prepare("SELECT level FROM placements WHERE user_id = ?").get(user.id);
+    return { user: { id: user.id, email: user.email }, profile: profileFor(db, user.id), placement: suggested?.level ?? null };
+  }
+
+  function revoke(request) {
+    const token = cookieToken(request);
+    if (token) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash(token));
+  }
+
+  async function signIn(request, action, address) {
+    throttle(`ip:${address}`, 35);
+    const { email, password } = credentials(await readJson(request));
+    throttle(`email:${email}`, 10);
+    let user = db.prepare("SELECT id, email, salt, password_hash FROM users WHERE email = ?").get(email);
+    if (action === "register") {
+      const salt = randomBytes(16).toString("hex");
+      const hashed = await derive(password, salt, 64);
+      const id = randomUUID();
+      const result = db.prepare("INSERT OR IGNORE INTO users (id, email, salt, password_hash) VALUES (?, ?, ?, ?)")
+        .run(id, email, salt, hashed.toString("hex"));
+      if (!result.changes) throw new RequestError("Email này đã có tài khoản. Hãy chọn đăng nhập.", 409);
+      user = { id, email };
+    } else {
+      const actual = await derive(password, user?.salt ?? "00000000000000000000000000000000", 64);
+      const expected = Buffer.from(user?.password_hash ?? "00".repeat(64), "hex");
+      if (!timingSafeEqual(actual, expected) || !user) throw new RequestError("Email hoặc mật khẩu chưa đúng.", 401);
+    }
+    revoke(request);
+    const token = randomBytes(32).toString("hex");
+    db.prepare("DELETE FROM sessions WHERE expires <= ?").run(now());
+    db.prepare("INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)").run(tokenHash(token), user.id, now() + sessionAge * 1000);
+    return json(payload(user), action === "register" ? 201 : 200, { "Set-Cookie": sessionCookie(request, token, sessionAge, secure) });
+  }
+
+  return async function handleLearning(request, address = "local") {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith("/api/learning/")) return null;
+    const action = url.pathname.slice("/api/learning/".length);
+    const method = request.method;
+    try {
+      const origin = request.headers.get("origin");
+      if (method !== "GET" && (origin && origin !== url.origin || request.headers.get("sec-fetch-site") === "cross-site")) {
+        throw new RequestError("Nguồn yêu cầu không hợp lệ.", 403);
+      }
+      if (action === "catalog" && method === "GET") return json(readCatalog(db));
+      if (["register", "login"].includes(action) && method === "POST") return await signIn(request, action, address);
+      if (action === "logout" && method === "POST") {
+        revoke(request);
+        return json(payload(null), 200, { "Set-Cookie": sessionCookie(request, "", 0, secure) });
+      }
+      const token = cookieToken(request);
+      const user = token ? db.prepare(`SELECT users.id, users.email FROM sessions JOIN users ON users.id = sessions.user_id
+        WHERE token_hash = ? AND expires > ?`).get(tokenHash(token), now()) : null;
+      if (action === "session" && method === "GET") return json(payload(user));
+      if (!user) throw new RequestError("Hãy đăng nhập để tiếp tục.", 401);
+      if (action === "placement" && method === "GET") return json({ questions: placementQuestions });
+      if (action === "placement" && method === "POST") {
+        const result = assessPlacement((await readJson(request)).answers);
+        if (!result) throw new RequestError("Hãy trả lời đủ các câu trong bài kiểm tra.");
+        db.prepare(`INSERT INTO placements (user_id, level) VALUES (?, ?)
+          ON CONFLICT(user_id) DO UPDATE SET level=excluded.level`).run(user.id, result.level);
+        return json(result);
+      }
+      if (action === "profile" && method === "PUT") {
+        const { level, examDate, focus, zone, target } = await readJson(request);
+        let day;
+        if (typeof zone !== "string" || zone.length > 80) throw new RequestError("Múi giờ không hợp lệ.");
+        try { day = calendarDay(now(), zone); } catch { throw new RequestError("Múi giờ không hợp lệ."); }
+        if (!levels.includes(level) || !["both", "speaking", "writing"].includes(focus) || !validDay(examDate) || examDate < day ||
+            (target != null && (!Number.isInteger(target) || target < 1 || target > 40))) {
+          throw new RequestError("Chọn trình độ, ngày thi từ hôm nay trở đi và mục tiêu từ 1 đến 40 nếu muốn tự đặt.");
+        }
+        return json({ profile: saveProfile(db, user.id, { level, examDate, zone, focus, target: target ?? null }, day) });
+      }
+      if (action === "today" && ["GET", "PATCH"].includes(method)) {
+        const profile = profileFor(db, user.id);
+        if (!profile) return json({ plan: null });
+        if (method === "PATCH") {
+          const { term, done, remembered, date } = await readJson(request);
+          const day = calendarDay(now(), profile.zone);
+          if (date !== day) throw new RequestError("Đã sang ngày học mới. Hãy mở lại danh sách hôm nay.", 409);
+          if (typeof term !== "string" || (typeof done !== "boolean" && typeof remembered !== "boolean")) throw new RequestError("Tiến độ từ vựng không hợp lệ.");
+          if (!updateWord(db, user.id, day, term, { done, remembered })) throw new RequestError("Từ này không thuộc nhóm hôm nay.", 404);
+        }
+        const plan = todayPlan(db, user.id, profile, now());
+        const learned = db.prepare("SELECT term FROM learned_words WHERE user_id = ?").all(user.id).map(row => row.term);
+        return json({ plan, learned });
+      }
+      return json({ error: "Không có tính năng này." }, 404);
+    } catch (error) {
+      if (error instanceof RequestError) return json({ error: error.message }, error.status);
+      console.error("Learning API:", error.message);
+      return json({ error: "Máy chủ chưa lưu được dữ liệu. Hãy thử lại." }, 500);
+    }
+  };
+}

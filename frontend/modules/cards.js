@@ -2,6 +2,9 @@ import { byId, read, save } from "./common.js";
 import { fillDeckSelect } from "./decks.js";
 import { canSpeak, speakEnglish } from "./speech.js";
 import { filterVocabulary, learnedTerms, setLearned } from "./vocabulary-progress.js";
+import { dailySession } from "../data/guided-lessons.js";
+import { levels } from "../data/levels.js";
+import { learning, updateDailyWord } from "./learning-client.js";
 
 const reviewDays = [1, 3, 7, 14];
 const dayMs = 86400000;
@@ -11,6 +14,7 @@ export function initCards() {
   const direction = byId("card-direction");
   const mode = byId("card-mode");
   const scope = byId("card-scope");
+  const level = byId("card-level");
   const search = byId("card-search");
   const note = byId("due-note");
   const flip = byId("reveal");
@@ -29,8 +33,11 @@ export function initCards() {
   let timer;
   let browsing = false;
   let poolSize = 0;
+  let rating = false;
+  let ratedToday = new Set();
 
   fillDeckSelect(deck);
+  level.replaceChildren(new Option("Tất cả cấp độ", "all"), ...levels.map(band => new Option(band, band)));
 
   function setFlipped(flipped) {
     answer.hidden = !flipped;
@@ -49,8 +56,11 @@ export function initCards() {
     const now = Date.now();
     records = read("cards", records);
     const known = scope.value === "learned" ? learnedTerms() : null;
-    const matching = filterVocabulary(deck.value, search.value).filter(item => !known || known.has(item.term));
-    const due = matching.filter(item => (records[item.term]?.due ?? 0) <= now);
+    const today = scope.value === "today";
+    const assigned = learning.profile ? learning.plan?.assignments ?? [] : dailySession().words;
+    const matching = today ? assigned : filterVocabulary(deck.value, search.value, level.value).filter(item => !known || known.has(item.term));
+    deck.disabled = search.disabled = level.disabled = today;
+    const due = matching.filter(item => today ? !ratedToday.has(item.term) : (records[item.term]?.due ?? 0) <= now);
     const pool = mode.value === "all" ? matching : due;
     poolSize = pool.length;
     browsing = mode.value === "all";
@@ -79,6 +89,8 @@ export function initCards() {
       byId("card-example-vi").hidden = !card.exampleVi;
       practice.href = "#speak/" + encodeURIComponent(card.term);
       setFlipped(false);
+    } else if (today) {
+      note.textContent = matching.length ? "Đã ôn hết nhóm hôm nay." : "Chưa có nhóm từ hôm nay. Hãy mở danh sách từ để tải lại.";
     } else if (matching.length) {
       const nextDue = Math.min(...matching.map(item => records[item.term].due));
       note.textContent = "Đã ôn hết thẻ đến lượt. Lượt tiếp theo lúc " + new Date(nextDue).toLocaleString("vi-VN") + ".";
@@ -89,13 +101,22 @@ export function initCards() {
     }
   }
 
-  function rate(remembered) {
-    if (!card || browsing) return;
-    const stage = remembered ? Math.min(reviewDays.length, (records[card.term]?.stage || 0) + 1) : 0;
+  async function rate(remembered) {
+    if (!card || browsing || rating) return;
+    const { term } = card;
+    const today = scope.value === "today";
+    if (today && learning.plan) {
+      rating = again.disabled = remember.disabled = true;
+      try { await updateDailyWord({ term, date: learning.plan.date, remembered }); }
+      catch (error) { note.textContent = error.message; return; }
+      finally { rating = again.disabled = remember.disabled = false; }
+    }
+    if (today) ratedToday.add(term);
+    const stage = remembered ? Math.min(reviewDays.length, (records[term]?.stage || 0) + 1) : 0;
     const delay = remembered ? reviewDays[stage - 1] * dayMs : 600000;
-    records[card.term] = { stage, due: Date.now() + delay };
+    records[term] = { stage, due: Date.now() + delay };
     save("cards", records);
-    setLearned(card.term, true);
+    setLearned(term, true);
     render();
     if (card) flip.focus();
     else mode.focus();
@@ -121,15 +142,22 @@ export function initCards() {
   previous.onclick = () => { index--; render(); };
   next.onclick = advance;
   skip.onclick = () => { if (advance()) flip.focus(); };
-  deck.onchange = mode.onchange = scope.onchange = search.oninput = changePool;
+  deck.onchange = level.onchange = mode.onchange = scope.onchange = search.oninput = changePool;
   direction.onchange = render;
   render();
 
   return {
     refresh: render,
+    openToday() {
+      ratedToday = new Set();
+      scope.value = "today";
+      mode.value = "due";
+      changePool();
+    },
     openLearned(filters) {
       deck.value = filters.deck;
       search.value = filters.search;
+      level.value = filters.level ?? "all";
       scope.value = "learned";
       mode.value = "due";
       changePool();

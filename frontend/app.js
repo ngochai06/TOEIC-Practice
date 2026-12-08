@@ -2,6 +2,7 @@ import { practiceFormats, promptKind, prompts } from "./prompts.js";
 import { vocabularyForPrompt } from "./data/prompt-vocabulary.js";
 import { readAttempts, saveAttempt } from "./storage.js";
 import { formatClock, remainingSeconds } from "./modules/clock.js";
+import { initPronunciation } from "./modules/pronunciation.js";
 import { showVocabularyNotes } from "./modules/vocabulary-notes.js";
 
 const $ = selector => document.querySelector(selector);
@@ -12,6 +13,7 @@ const taskSelect = $("#task-select");
 const randomPrompt = $("#random-prompt");
 const writing = $("#writing-response");
 const preview = $("#recording-preview");
+const pronunciation = initPronunciation($("#speaking-pronunciation"), preview);
 const speakers = new Map();
 const modeLabels = { speaking: "Speaking", writing: "Writing" };
 const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" });
@@ -85,6 +87,7 @@ function phaseDuration(state) {
 function renderPrompt() {
   $("#hint-link").href = "./study.html?hint=" + encodeURIComponent(selectedPrompt.id) + "#tutor";
   const kind = promptKind(mode, selectedPrompt);
+  pronunciation.setReference(mode === "speaking" && kind === "aloud" ? selectedPrompt.question : "");
   const format = practiceFormats[mode][kind];
   const guideLink = $("#practice-guide-link");
   guideLink.hidden = kind === "essay";
@@ -201,6 +204,7 @@ function resetAttempt() {
   if (previousRecorder && previousRecorder.state !== "inactive") previousRecorder.stop();
   releaseMicrophone();
   removePreview();
+  pronunciation.reset();
   recordedAudio = undefined;
   recordingStartedAt = 0;
   writing.value = "";
@@ -270,6 +274,7 @@ function startRecording() {
       preview.hidden = false;
       phase = "review";
       updateControls();
+      pronunciation.analyze(blob);
     };
     device.start();
     recordingStartedAt = Date.now();

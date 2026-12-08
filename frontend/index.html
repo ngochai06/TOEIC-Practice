@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#f7f7fb">
   <title>TOEIC Practice Room</title>
   <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./study.css"><script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./study.css"><script type="module" src="./modules/start.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -16,7 +16,7 @@
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span>Practice Room<span class="brand-subtitle">TOEIC SPEAKING &amp; WRITING</span></span>
       </a>
-      <nav aria-label="Điều hướng"><button type="button" class="button subtle" id="open-history">Bài đã lưu <span id="history-count" class="count" hidden></span></button><a class="button main-link" id="study-nav" href="./study.html">Sổ luyện tập <span aria-hidden="true">↗</span></a></nav>
+      <nav aria-label="Điều hướng"><a class="button subtle" href="./study.html#account">Tài khoản</a><button type="button" class="button subtle" id="open-history">Bài đã lưu <span id="history-count" class="count" hidden></span></button><a class="button main-link" id="study-nav" href="./study.html">Sổ luyện tập <span aria-hidden="true">↗</span></a></nav>
     </div>
   </header>
   <main class="container">
@@ -57,6 +57,7 @@
           <div id="speaking-area" class="response-box">
             <p id="speaking-note">Bật mic khi bắt đầu. Bạn có thể nghe lại bản ghi trước khi lưu bài.</p>
             <audio id="recording-preview" controls preload="metadata" aria-label="Nghe thử bản ghi âm" hidden></audio>
+            <div id="speaking-pronunciation" class="pronunciation"></div>
           </div>
           <div id="writing-area" class="response-box" hidden>
             <label for="writing-response">Bài viết của bạn</label>

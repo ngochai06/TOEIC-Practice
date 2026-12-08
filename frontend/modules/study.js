@@ -10,6 +10,9 @@ import { clickShortcut, initShortcuts } from "./shortcuts.js";
 import { initTranslation } from "./translation.js";
 import { initTutor } from "./tutor.js";
 import { dailyVocabularyKey, initWordList } from "./word-list.js";
+import { initAccount } from "./account.js";
+import { storageKey } from "./common.js";
+import { learning, refreshPlan } from "./learning-client.js";
 
 const defaultSection = new URLSearchParams(location.search).has("deck") ? "vocab" : "words";
 const engineStatus = provider();
@@ -19,6 +22,9 @@ const cards = initCards();
 const guided = initGuidedPractice();
 const words = initWordList(filters => {
   cards.openLearned(filters);
+  location.hash = "vocab";
+}, () => {
+  cards.openToday();
   location.hash = "vocab";
 });
 const layout = document.querySelector(".study-layout");
@@ -58,7 +64,8 @@ function show() {
     else link.removeAttribute("aria-current");
   }
   mobileSelect.value = tab;
-  if (changing && tab === "words") words.refresh();
+  if (tab === "words" && term === "today") words.openToday();
+  else if (changing && tab === "words") words.refresh();
   if (changing && tab === "vocab") cards.refresh();
   if (tab === "guide-email") guided.openEmail(term);
   if (tab === "guide-speaking") guided.openSpeaking(term);
@@ -76,6 +83,7 @@ initCloze();
 initTranslation();
 initRoadmap();
 initTutor(engineStatus);
+initAccount();
 show();
 initShortcuts(() => activeTab, {
   words: { Control: words.replay },
@@ -87,12 +95,19 @@ initShortcuts(() => activeTab, {
 });
 window.addEventListener("hashchange", show);
 window.addEventListener("storage", event => {
-  if (event.key !== null && !["toeic.study.cards", "toeic.study.learned", `toeic.study.${dailyVocabularyKey}`].includes(event.key)) return;
+  if (event.key !== null && ![storageKey("cards"), storageKey("learned"), storageKey(dailyVocabularyKey)].includes(event.key)) return;
   if (activeTab === "words") words.refresh();
-  if (activeTab === "vocab" && event.key !== `toeic.study.${dailyVocabularyKey}`) cards.refresh();
+  if (activeTab === "vocab" && event.key !== storageKey(dailyVocabularyKey)) cards.refresh();
 });
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && activeTab === "words") words.refreshDate();
+window.addEventListener("learning-plan", () => {
+  if (activeTab === "words") words.refresh();
+  if (activeTab === "vocab") cards.refresh();
+});
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden) return;
+  if (!learning.profile) { if (activeTab === "words") words.refreshDate(); return; }
+  try { await refreshPlan(); window.dispatchEvent(new Event("learning-plan")); }
+  catch { /* Keep the previously loaded plan when temporarily offline. */ }
 });
 window.addEventListener("pagehide", () => {
   window.speechSynthesis?.cancel();
