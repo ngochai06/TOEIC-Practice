@@ -17,6 +17,30 @@ const endpoint = (action, method = "GET", data, cookie, origin = "https://practi
   body: data === undefined ? undefined : JSON.stringify(data)
 });
 
+test("returning devices renew their own session; expired and logged-out sessions stay invalid", async t => {
+  const db = openDatabase(":memory:");
+  t.after(() => db.close());
+  let time = instant;
+  const api = createLearningApi(db, { now: () => time });
+  const data = { email: "returning@example.test", password };
+  const cookie = response => response.headers.get("set-cookie").split(";")[0];
+  const active = cookie(await api(endpoint("register", "POST", data)));
+  const idle = cookie(await api(endpoint("login", "POST", data)));
+  const visit = device => api(endpoint("session", "GET", undefined, device));
+  const day = 86400000;
+  time += 29 * day;
+  const renewed = await visit(active);
+  assert.equal(cookie(renewed), active);
+  assert.match(renewed.headers.get("set-cookie"), /Max-Age=2592000; Secure/);
+  time += 2 * day;
+  assert.equal((await (await visit(active)).json()).user.email, data.email);
+  const expired = await visit(idle);
+  assert.equal((await expired.json()).user, null);
+  assert.equal(expired.headers.get("set-cookie"), null);
+  await api(endpoint("logout", "POST", {}, active));
+  assert.equal((await (await visit(active)).json()).user, null);
+});
+
 test("catalog imports keep existing entries and validate atomically", () => {
   const db = openDatabase(":memory:");
   try {

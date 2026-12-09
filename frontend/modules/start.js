@@ -6,6 +6,58 @@ import { initAccountMenu } from "./account.js";
 
 const home = document.getElementById("today-view");
 const params = new URLSearchParams(location.search);
+
+async function restoreAccount() {
+  if (location.protocol === "file:") return;
+  const link = document.getElementById("account-link");
+  const status = document.createElement("span");
+  status.setAttribute("role", "status");
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "button subtle";
+  retry.textContent = "Thử lại";
+  const guest = document.createElement("button");
+  guest.type = "button";
+  guest.className = "button subtle";
+  guest.textContent = "Học ở chế độ khách";
+  link.after(status, retry, guest);
+  link.hidden = true;
+  try {
+    while (true) {
+      guest.hidden = retry.hidden = true;
+      status.textContent = "Đang kiểm tra tài khoản…";
+      try {
+        await loadLearning();
+        return;
+      } catch (error) {
+        // Static builds can still be used as a guest without the learning API.
+        if (error.status === 404 || error.status === 405) return;
+      }
+      status.textContent = "Đang chờ kết nối…";
+      guest.hidden = retry.hidden = false;
+      const useGuest = await new Promise(resolve => {
+        function finish(asGuest) {
+          clearTimeout(timer);
+          window.removeEventListener("online", resume);
+          guest.onclick = retry.onclick = null;
+          resolve(asGuest);
+        }
+        const resume = () => finish(false);
+        const timer = setTimeout(resume, 5000);
+        window.addEventListener("online", resume);
+        retry.onclick = resume;
+        guest.onclick = () => finish(true);
+      });
+      if (useGuest) return;
+    }
+  } finally {
+    status.remove();
+    retry.remove();
+    guest.remove();
+    link.hidden = false;
+  }
+}
+
 if (home && (params.has("prompt") || ["practice", "history"].includes(params.get("view")))) {
   location.replace("./practice.html" + location.search + location.hash);
 } else {
@@ -16,7 +68,7 @@ if (home && (params.has("prompt") || ["practice", "history"].includes(params.get
     miniTests.splice(0, miniTests.length, ...data.miniTests);
   }).catch(() => {});
 
-  await Promise.all([catalog, loadLearning()]);
+  await Promise.all([catalog, restoreAccount()]);
   initAccountMenu();
   if (home) await import("./today.js");
   await initAccountSync(learning.user);

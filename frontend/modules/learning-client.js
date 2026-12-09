@@ -9,14 +9,18 @@ export async function learningRequest(path, method = "GET", data, signal = Abort
     method, signal, headers: data === undefined ? undefined : { "Content-Type": "application/json" },
     body: data === undefined ? undefined : JSON.stringify(data)
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Không kết nối được tài khoản.");
-  return result;
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw Object.assign(new Error(result.error || "Không kết nối được tài khoản."), { status: response.status });
+  }
+  return response.json();
 }
 
 export async function loadLearning() {
-  let session;
-  try { session = await learningRequest("session", "GET", undefined, AbortSignal.timeout(4000)); } catch { return; }
+  const session = await learningRequest("session", "GET", undefined, AbortSignal.timeout(20000));
+  if (!session || !(session.user === null || typeof session.user?.id === "string")) {
+    throw new Error("Chưa xác nhận được phiên đăng nhập.");
+  }
   Object.assign(learning, session, { available: true });
   setStorageUser(session.user?.id);
   setAttemptUser(session.user?.id);

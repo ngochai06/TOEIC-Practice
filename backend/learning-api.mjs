@@ -122,7 +122,13 @@ export function createLearningApi(db, { now = Date.now, secure = false } = {}) {
       const token = cookieToken(request);
       const user = token ? db.prepare(`SELECT users.id, users.email FROM sessions JOIN users ON users.id = sessions.user_id
         WHERE token_hash = ? AND expires > ?`).get(tokenHash(token), now()) : null;
-      if (action === "session" && method === "GET") return json(payload(user));
+      if (action === "session" && method === "GET") {
+        if (!user) return json(payload(null));
+        // Renew both deadlines together while keeping this device's existing token.
+        db.prepare("UPDATE sessions SET expires = ? WHERE token_hash = ?")
+          .run(now() + sessionAge * 1000, tokenHash(token));
+        return json(payload(user), 200, { "Set-Cookie": sessionCookie(request, token, sessionAge, secure) });
+      }
       if (!user) throw new RequestError("Hãy đăng nhập để tiếp tục.", 401);
       if (action === "records") {
         if (url.searchParams.get("owner") !== user.id) throw new RequestError("Tài khoản đã thay đổi. Hãy tải lại trang.", 409);
