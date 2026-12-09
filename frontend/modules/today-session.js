@@ -6,7 +6,8 @@ export function scheduledTask(daily) {
   const mode = speaking ? "speaking" : "writing";
   const id = speaking ? daily.speaking?.id ?? daily.lesson.speaking?.promptId :
     daily.email?.id ?? daily.lesson.email?.promptId;
-  const prompt = prompts[mode].find(item => item.id === id);
+  const assigned = speaking ? daily.speaking : daily.email;
+  const prompt = assigned?.instruction ? assigned : prompts[mode].find(item => item.id === id);
   if (!prompt) return null;
   const kind = promptKind(mode, prompt);
   const { label, respond } = practiceFormats[mode][kind];

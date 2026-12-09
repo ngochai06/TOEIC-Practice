@@ -17,6 +17,13 @@ export function openDatabase(filename = process.env.DATABASE_PATH || "./data/toe
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS learning_records (
+      revision INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL, item_key TEXT NOT NULL, payload TEXT,
+      UNIQUE (user_id, kind, item_key)
+    );
+    CREATE INDEX IF NOT EXISTS learning_changes ON learning_records(user_id, revision);
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL
     );

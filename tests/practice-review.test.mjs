@@ -1,3 +1,4 @@
+import { weeklyReview } from "../frontend/modules/weekly-review.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { sameExercise, sentenceChanges } from "../frontend/modules/attempt-comparison.js";
@@ -49,4 +50,17 @@ test("comparison groups each skill and exercise and can match an older snapshot"
   assert.equal(sameExercise(current, { ...legacy, mode: "speaking" }), false);
   assert.equal(sameExercise(current, { mode: "writing", prompt: { ...current.prompt, id: "w2" } }), false);
   assert.equal(sameExercise(current, { mode: "writing", prompt: { ...legacy.prompt, message: "Please confirm." } }), false);
+});
+
+test("weekly guidance links recurring mistakes and drops a rewrite suggestion after a corrected attempt", () => {
+  const now = Date.now();
+  const mail = id => ({ id, mode: "writing", savedAt: now - 10, text: "We can meet on Friday.",
+    prompt: { id, instruction: "Propose a new time and ask for confirmation." } });
+  const work = [mail("a"), mail("b")];
+  const note = { id: "recall:work", occurrences: [now - 1, now - 2], resolved: false };
+  const week = weeklyReview(work, [note], now);
+  assert.equal(week.rewrite.ending, work[0].text);
+  assert.equal(week.next.count, 2);
+  work.push({ ...work[0], savedAt: now, text: "Could you confirm that Friday works?" });
+  assert.equal(weeklyReview(work, [note], now).rewrite, null);
 });

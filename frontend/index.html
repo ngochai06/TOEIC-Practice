@@ -23,6 +23,11 @@
         <p class="overline" id="today-meta">Buổi học hôm nay</p>
         <h1 id="today-title">Hôm nay học gì?</h1>
         <p id="today-description" role="status">Đang mở buổi học của bạn…</p>
+        <fieldset class="time-options"><legend>Hôm nay bạn có bao nhiêu thời gian?</legend>
+          <button type="button" data-budget="5" aria-pressed="false">5 phút</button>
+          <button type="button" data-budget="15" aria-pressed="false">15 phút</button>
+          <button type="button" data-budget="30" aria-pressed="false">30 phút</button>
+        </fieldset>
         <div class="actions"><a class="button primary" id="today-action" href="./study.html#words/today">Mở từ hôm nay</a><a class="today-skip" id="today-skip" hidden></a></div>
       </div>
       <aside class="today-brief" id="today-brief" aria-labelledby="today-brief-title" hidden>
@@ -41,6 +46,17 @@
         <a id="today-notebook" class="text-button" href="./study.html#notebook">Mở sổ lỗi</a>
       </section>
     </div>
+    <section class="weekly-review card panel" aria-labelledby="weekly-heading">
+      <h2 id="weekly-heading">7 ngày vừa qua</h2>
+      <p id="weekly-count"></p><p id="weekly-reason"></p>
+      <blockquote id="weekly-original" hidden></blockquote>
+      <form id="weekly-rewrite" hidden><label for="weekly-ending">Đoạn kết đã chỉnh sửa</label>
+        <textarea id="weekly-ending" lang="en" maxlength="12000" required></textarea>
+        <button class="button primary" type="submit">Lưu bản viết lại</button>
+        <p id="weekly-feedback" role="status"></p>
+      </form>
+      <a class="text-button" id="weekly-action" href="./study.html#notebook">Mở sổ lỗi</a>
+    </section>
     <div class="today-tools"><a class="text-button" href="./practice.html?view=history">Xem và so sánh bài đã lưu</a></div>
     <p id="today-history-status" class="practice-note" role="status" hidden>Trình duyệt chưa đọc được lịch sử để cập nhật trạng thái bài luyện.</p>
     <p id="storage-notice" class="practice-note" role="status"></p>

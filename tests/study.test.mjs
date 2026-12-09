@@ -122,7 +122,7 @@ test("dictation identifies omitted, repeated, and reordered words", () => {
 test("mini tests provide timed questions and complete model answers", () => {
   assert.deepEqual(miniTests.map(set => [set.id, set.questions.length]), [
     ["speaking", 5], ["writing", 3], ["speaking-b", 3], ["writing-b", 2],
-    ["speaking-c", 3], ["speaking-d", 3], ["writing-c", 3], ["writing-d", 3]
+    ["speaking-c", 3], ["speaking-d", 3], ["writing-c", 3], ["writing-d", 3], ["full-speaking", 11], ["full-writing", 8]
   ]);
   assert.ok(miniTests.some(set => set.questions.some(task => task.photo?.alt)));
   for (const set of miniTests) {

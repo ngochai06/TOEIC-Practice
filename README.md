@@ -4,7 +4,9 @@ Phòng luyện Speaking & Writing có đồng hồ, ghi âm, lịch sử bài v�
 
 ## Chạy trên máy
 
-Trang **Hôm nay** mở buổi học theo lịch hoặc bản nháp Writing gần nhất. **Kho bài** tập hợp các bài luyện riêng. **Sổ lỗi** lưu câu đã luyện, đáp án và bài làm lại. Trong **Bài đã lưu**, mở lần làm mới hơn của cùng đề để xem các câu Writing đã sửa hoặc nghe nối tiếp hai bản Speaking. Bản nháp, sổ lỗi và lịch sử bài làm được lưu trên trình duyệt theo từng tài khoản hoặc chế độ khách.
+Trang **Hôm nay** mở buổi học theo lịch hoặc bản nháp Writing gần nhất. **Kho bài** tập hợp các bài luyện riêng. **Sổ lỗi** lưu câu đã luyện, đáp án và bài làm lại. Trong **Bài đã lưu**, mở lần làm mới hơn của cùng đề để xem các câu Writing đã sửa hoặc nghe nối tiếp hai bản Speaking. Khi đăng nhập, bản nháp Writing, sổ lỗi và bài Writing đã lưu đồng bộ qua SQLite. Dữ liệu cũ của tài khoản trên mỗi trình duyệt được chuyển lên khi mở app bằng tài khoản đó. Bản ghi âm và dữ liệu khách nằm trên thiết bị đã học. Nếu hai thiết bị sửa khác nhau cùng một bản nháp, phiên bản xung đột được giữ trong Bài đã lưu.
+
+Trang Hôm nay có buổi 5, 15 hoặc 30 phút và phần tổng kết 7 ngày. Trong Kho bài, chọn Thi thử trọn phần để làm 11 câu Speaking hoặc 8 câu Writing, xem câu hết giờ và lưu các câu Writing đã làm.
 
 Dùng Node.js 22.13 trở lên, khuyến nghị bản 24 LTS. Chạy `npm start` và mở địa chỉ được in ở terminal (mặc định <http://127.0.0.1:4174>). Lần chạy đầu tự tạo `data/toeic.sqlite`. Chạy `npm test` để kiểm tra API, kho dữ liệu và lộ trình hoặc `npm run build` để tạo Worker.
 

@@ -15,7 +15,7 @@ class RequestError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
 }
 
-async function readJson(request) {
+async function readJson(request, limit = 8192) {
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json" || !request.body) {
     throw new RequestError("Yêu cầu cần nội dung JSON.", 415);
   }
@@ -26,7 +26,7 @@ async function readJson(request) {
     const { done, value } = await reader.read();
     if (done) break;
     length += value.byteLength;
-    if (length > 8192) { await reader.cancel(); throw new RequestError("Dữ liệu quá lớn.", 413); }
+    if (length > limit) { await reader.cancel(); throw new RequestError("Dữ liệu quá lớn.", 413); }
     parts.push(value);
   }
   try {
@@ -124,6 +124,44 @@ export function createLearningApi(db, { now = Date.now, secure = false } = {}) {
         WHERE token_hash = ? AND expires > ?`).get(tokenHash(token), now()) : null;
       if (action === "session" && method === "GET") return json(payload(user));
       if (!user) throw new RequestError("Hãy đăng nhập để tiếp tục.", 401);
+      if (action === "records") {
+        if (url.searchParams.get("owner") !== user.id) throw new RequestError("Tài khoản đã thay đổi. Hãy tải lại trang.", 409);
+        if (method === "GET") {
+          const after = Number(url.searchParams.get("after") || 0);
+          if (!Number.isSafeInteger(after) || after < 0) throw new RequestError("Mốc đồng bộ không hợp lệ.");
+          const records = db.prepare(`SELECT kind, item_key AS key, revision, payload FROM learning_records
+            WHERE user_id=? AND revision>? ORDER BY revision LIMIT 32`).all(user.id, after);
+          return json({ records: records.map(row => ({ ...row, payload: JSON.parse(row.payload) })) });
+        }
+        if (method === "PUT") {
+          const { kind, key, base, payload } = await readJson(request, 512 * 1024);
+          const string = value => typeof value === "string";
+          const valid = kind === "draft" ? payload === null || payload?.promptId === key && string(payload.text) &&
+            string(payload.id) && Number.isFinite(payload.remaining) && Number.isFinite(payload.updatedAt) &&
+            ["writing", "review"].includes(payload.phase) :
+            kind === "attempt" ? payload?.id === key && payload.mode === "writing" && string(payload.text) &&
+              string(payload.prompt?.id) && string(payload.prompt?.title) && Number.isFinite(payload.savedAt) :
+            kind === "note" && payload?.id === key && string(payload.question) && string(payload.expected) &&
+              string(payload.title) && string(payload.source) && typeof payload.resolved === "boolean";
+          if (!string(key) || !key.length || key.length > 512 || !Number.isSafeInteger(base) || base < 0 || !valid)
+            throw new RequestError("Bản ghi học tập không hợp lệ.");
+          const stored = db.prepare("SELECT revision, payload FROM learning_records WHERE user_id=? AND kind=? AND item_key=?")
+            .get(user.id, kind, key);
+          const body = JSON.stringify(payload);
+          if (stored?.payload === body) return json({ revision: stored.revision });
+          if (base !== (stored?.revision ?? 0)) {
+            const current = JSON.parse(stored?.payload ?? null);
+            const finished = kind === "draft" && payload && !current ? db.prepare(
+              "SELECT payload FROM learning_records WHERE user_id=? AND kind='attempt' AND item_key=?"
+            ).get(user.id, payload.id) : null;
+            return json({ conflict: true, revision: stored?.revision ?? 0, payload: current,
+              alreadySaved: Boolean(finished && JSON.parse(finished.payload).text.trim() === payload.text.trim()) });
+          }
+          const result = db.prepare("INSERT OR REPLACE INTO learning_records(user_id, kind, item_key, payload) VALUES (?, ?, ?, ?)")
+            .run(user.id, kind, key, body);
+          return json({ revision: Number(result.lastInsertRowid) });
+        }
+      }
       if (action === "placement" && method === "GET") return json({ questions: placementQuestions });
       if (action === "placement" && method === "POST") {
         const result = assessPlacement((await readJson(request)).answers);

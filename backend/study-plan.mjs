@@ -152,14 +152,10 @@ export function todayPlan(db, id, profile, timestamp) {
       return { ...word, inTheme: !themeId || word.themeId === themeId, review: Boolean(row.review),
         reason: row.reason ?? (row.review ? "review" : "new"), done: Boolean(row.done) };
     });
-  const summarize = (mode, code) => {
-    const { id, title, kind } = catalog.prompts[mode].find(prompt => prompt.id === code);
-    return { id, title, kind: kind ?? (mode === "writing" ? "email" : "opinion") };
-  };
   const recallDue = db.prepare("SELECT term FROM recall_reviews WHERE user_id = ? AND due_on <= ? ORDER BY due_on, term")
     .all(id, day).map(row => words.get(row.term)).filter(word => word && levels.indexOf(word.level) <= levels.indexOf(profile.level));
   return { date: day, ...schedule, level: profile.level, theme: current.theme, focus: profile.focus, assignments, recallDue,
-    writing: { ...email, kind: email?.kind ?? "email" }, speaking: summarize("speaking", current.speaking) };
+    writing: { ...email, kind: email?.kind ?? "email" }, speaking: catalog.prompts.speaking.find(prompt => prompt.id === current.speaking) };
 }
 
 export function updateWord(db, id, day, term, { done, remembered }) {

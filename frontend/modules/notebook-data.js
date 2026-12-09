@@ -1,6 +1,6 @@
 import { clozeExercises } from "../data/cloze.js";
 import { vocabulary } from "../data/vocabulary.js";
-import { read, save } from "./common.js";
+import { changedRecord, read, save } from "./common.js";
 import { englishWords, sameEnglishWords } from "./english-answer.js";
 
 export const notebookKey = "notebook";
@@ -11,8 +11,13 @@ function savedEntries() {
 }
 
 function storeEntry(entry) {
-  const list = savedEntries().filter(previous => previous.id !== entry.id);
+  const previous = savedEntries().find(item => item.id === entry.id);
+  const now = Date.now();
+  const occurrences = previous?.occurrences ?? [];
+  entry = { ...entry, updatedAt: now, occurrences: entry.resolved ? occurrences : [...occurrences, now].slice(-64) };
+  const list = savedEntries().filter(item => item.id !== entry.id);
   save(notebookKey, [entry, ...list]);
+  changedRecord("note", entry.id, entry);
   return savedEntries().some(item => item.id === entry.id && item.resolved === entry.resolved);
 }
 

@@ -1,8 +1,12 @@
+import { changedRecord } from "./modules/common.js";
+
 let databaseName = "toeic-practice-room";
 const storeName = "attempts";
 let opening;
 
 export function setAttemptUser(user) {
+  if (opening) opening.then(db => db.close()).catch(() => {});
+  opening = null;
   databaseName = user ? `toeic-practice-room-${user}` : "toeic-practice-room";
 }
 
@@ -30,7 +34,7 @@ function openDatabase() {
   return opening;
 }
 
-export async function saveAttempt(attempt) {
+export async function saveAttempt(attempt, notify = true) {
   const db = await openDatabase();
   await new Promise((resolve, reject) => {
     const transaction = db.transaction(storeName, "readwrite");
@@ -38,6 +42,7 @@ export async function saveAttempt(attempt) {
     transaction.onabort = () => reject(transaction.error);
     transaction.objectStore(storeName).put(attempt);
   });
+  if (notify && attempt.mode === "writing") changedRecord("attempt", attempt.id, attempt);
 }
 
 export async function readAttempts() {

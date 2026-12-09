@@ -76,6 +76,7 @@ function show() {
   }
   mobileSelect.value = tab;
   if (tab === "words" && term === "today") words.openToday();
+  else if (tab === "words" && term === "session") words.openBudget();
   else if (tab === "words" && term === "quick") words.openQuick();
   else if (changing && tab === "words") words.refresh();
   if (changing && tab === "vocab") cards.refresh();
@@ -86,6 +87,8 @@ function show() {
     let entry;
     try { entry = term && decodeURIComponent(term); } catch { /* Fall back to the first entry for an invalid link. */ }
     notebook.refresh(entry);
+    if (entry && new URLSearchParams(location.search).has("retry") && document.getElementById("notebook-select").value === entry)
+      document.getElementById("notebook-start").click();
   }
   if (tab === "mini" && term) panels.mini.selectSet(term);
   if (changing && layout.getBoundingClientRect().top < 0) layout.scrollIntoView({ block: "start" });

@@ -1,3 +1,4 @@
+import { saveAttempt } from "../storage.js";
 import { miniTests } from "../data/mini-tests.js";
 import { formatClock, remainingSeconds } from "./clock.js";
 import { byId, element } from "./common.js";
@@ -33,6 +34,9 @@ export function initMiniTest() {
     const duration = set.questions.reduce((total, task) => total + (task.prepare ?? 0) + task.respond, 0);
     const speaking = set.mode === "speaking";
     byId("mini-duration").textContent = `${set.questions.length} câu · khoảng ${Math.ceil(duration / 60)} phút làm bài`;
+    if (set.full) byId("mini-duration").textContent = set.mode === "writing"
+      ? "8 câu · khoảng 60 phút. 5 câu theo ảnh dùng chung 8 phút, mỗi email 10 phút và bài luận 30 phút."
+      : "11 câu · mô phỏng phần thi khoảng 20 phút. Đồng hồ đếm riêng thời gian chuẩn bị và trả lời từng câu.";
     byId("mini-record-choice").hidden = !speaking;
     record.disabled = !canRecord;
     byId("mini-device-note").textContent = speaking && !canRecord ? "Bạn có thể làm đề nói bằng cách tự nói thành tiếng. Ghi âm cần micro và HTTPS hoặc localhost." : "";
@@ -55,7 +59,8 @@ export function initMiniTest() {
     byId("mini-submit").hidden = phase !== "respond";
     next.hidden = phase !== "between";
     next.textContent = last ? "Xem bài mẫu" : "Bắt đầu câu sau";
-    byId("mini-finish").hidden = phase !== "between" || last;
+    byId("mini-finish").hidden = exam.set.full ? phase !== "respond" : phase !== "between" || last;
+    byId("mini-finish").textContent = exam.set.full ? "Nộp toàn bộ bài" : "Kết thúc sớm";
     note.textContent = [message, warning].filter(Boolean).join(" ");
   }
 
@@ -81,12 +86,16 @@ export function initMiniTest() {
     if (timer.textContent !== formatted) timer.textContent = formatted;
     if (left > 0) return;
     if (round.phase === "prepare") beginResponse(round, round.deadline);
-    else finishQuestion("Đã hết giờ. Câu đã được nộp.");
+    else finishQuestion("Đã hết giờ. Câu đã được nộp.", true);
   }
 
   function beginResponse(round, startedAt = Date.now()) {
     round.phase = "respond";
     round.deadline = startedAt + round.task.respond * 1000;
+    if (exam.set.id === "full-writing" && round.number <= 5) {
+      exam.pictureDeadline ??= round.deadline;
+      round.deadline = exam.pictureDeadline;
+    }
     if (round.stream && remainingSeconds(round.deadline) > 0) {
       try {
         round.capture = captureAudio(round.stream);
@@ -132,7 +141,7 @@ export function initMiniTest() {
     } else beginResponse(round);
   }
 
-  async function finishQuestion(message) {
+  async function finishQuestion(message, timedOut = false, finishAll = false) {
     const round = exam?.round;
     if (!round || !["opening", "prepare", "respond"].includes(round.phase)) return;
     const text = round.phase === "respond" && exam.set.mode === "writing" ? answer.value.trim() : "";
@@ -143,7 +152,16 @@ export function initMiniTest() {
     releaseMicrophone(round.stream);
     const audio = await round.audio;
     if (exam?.round !== round) return;
-    exam.answers.push(audio?.size ? { text, audio, url: URL.createObjectURL(audio) } : { text });
+    exam.answers.push({ text, timedOut, attempted: exam.set.mode === "speaking" && !audio?.size ? null : Boolean(text || audio?.size),
+      ...(audio?.size ? { audio, url: URL.createObjectURL(audio) } : {}) });
+    if (timedOut && exam.set.id === "full-writing" && round.number <= 5) {
+      while (exam.answers.length < 5) exam.answers.push({ text: "", attempted: false, timedOut: true });
+    }
+    if (exam.set.full) {
+      if (finishAll || exam.answers.length === exam.set.questions.length) showReview();
+      else await advance();
+      return;
+    }
     round.phase = "between";
     round.message = message;
     renderRound();
@@ -156,10 +174,51 @@ export function initMiniTest() {
     byId("mini-run").hidden = true;
     byId("mini-review").hidden = false;
     byId("mini-review-count").textContent = `Đã nộp ${exam.answers.length} / ${exam.set.questions.length} câu.`;
+    const save = byId("mini-save-writing");
+    save.hidden = exam.set.mode !== "writing" || !exam.answers.some(a => a.text);
+    save.disabled = false;
+    const status = byId("mini-save-status");
+    status.textContent = "";
+    const result = exam;
+    save.onclick = async () => {
+      save.disabled = true;
+      try {
+        for (const [i, a] of result.answers.entries()) {
+          if (!a.text) continue;
+          const task = result.set.questions[i];
+          a.savedId ??= crypto.randomUUID();
+          a.savedAt ??= Date.now();
+          await saveAttempt({ id: a.savedId, savedAt: a.savedAt, mode: "writing", text: a.text,
+            prompt: { id: result.set.id + "-" + (i + 1), title: result.set.label + " · Câu " + (i + 1),
+              kind: "essay", question: task.text, instruction: task.instruction, sample: task.sample } });
+        }
+        if (exam === result) status.textContent = "Đã lưu các câu đã viết vào Bài đã lưu.";
+      } catch {
+        if (exam === result) { save.disabled = false; status.textContent = "Chưa lưu hết các câu. Bấm lưu để thử lại."; }
+      }
+    };
+    const unanswered = [];
+    const timeouts = [];
+    const unrecorded = [];
+    const weak = new Map();
+    exam.set.questions.forEach((task, i) => {
+      const a = exam.answers[i];
+      if (!a || a.attempted === false) unanswered.push(i + 1);
+      if (a?.timedOut) timeouts.push(i + 1);
+      if (a?.attempted === null) unrecorded.push(i + 1);
+      if (!a || a.attempted === false || a.timedOut && exam.set.mode === "writing") weak.set(task.title, (weak.get(task.title) || 0) + 1);
+    });
+    const first = [...weak].sort((a,b) => b[1] - a[1])[0]?.[0];
+    byId("mini-review-advice").textContent = [
+      "Câu bỏ trống: " + (unanswered.join(", ") || "0"),
+      "Câu hết giờ: " + (timeouts.join(", ") || "0"),
+      unrecorded.length ? "Tự nói, chưa có bản ghi: " + unrecorded.join(", ") : "",
+      first ? "Ưu tiên luyện lại: " + first + "." : "Đối chiếu bài mẫu và các tiêu chí dưới mỗi câu."
+    ].filter(Boolean).join(" · ");
     list.replaceChildren(...exam.set.questions.map((task, index) => {
       const submission = exam.answers[index];
       const details = element("details");
-      details.open = index === 0;
+      details.open = first ? task.title === first && !exam.set.questions.slice(0, index).some(q => q.title === first) : index === 0;
       details.append(element("summary", `${index + 1}. ${task.title}`));
       const instruction = element("p", task.instruction);
       instruction.lang = "en";
@@ -245,7 +304,10 @@ export function initMiniTest() {
     if (exam.answers.length === exam.set.questions.length) showReview();
     else advance();
   };
-  byId("mini-finish").onclick = showReview;
+  byId("mini-finish").onclick = () => {
+    if (!exam.set.full) return showReview();
+    if (window.confirm("Nộp bài ngay và xem kết quả các câu đã làm?")) finishQuestion("Đã nộp bài.", false, true);
+  };
   byId("mini-restart").onclick = () => {
     stopPlayback();
     byId("mini-results").replaceChildren();
@@ -262,13 +324,15 @@ export function initMiniTest() {
   renderSetup();
   return {
     selectSet(id) {
-      if (exam || !miniTests.some(test => test.id === id)) return;
+      if (!miniTests.some(test => test.id === id)) return;
+      if (exam?.finished && exam.set.id !== id) byId("mini-restart").click();
+      if (exam) return;
       picker.value = id;
       renderSetup();
     },
     leave() {
       stopPlayback();
-      finishQuestion("Đã nộp câu khi bạn rời mục đề mini.");
+      if (exam && !exam.finished) finishQuestion("Đã nộp câu khi bạn rời mục đề mini.", false, exam.set.full);
     }
   };
 }

@@ -1,5 +1,8 @@
 export const byId = id => document.getElementById(id);
 let storageUser;
+let onRecord;
+export function watchRecords(listener) { onRecord = listener; }
+export function changedRecord(kind, key, value) { onRecord?.(kind, key, value); }
 export function setStorageUser(user) { storageUser = user; }
 export const storageKey = key => (storageUser ? `toeic.account.${storageUser}.` : "toeic.study.") + key;
 export function element(tag, text, className) {

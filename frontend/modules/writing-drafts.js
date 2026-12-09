@@ -1,4 +1,4 @@
-import { read, storageKey } from "./common.js";
+import { changedRecord, read, storageKey } from "./common.js";
 
 const draftKey = promptId => "writing-draft." + promptId;
 
@@ -20,15 +20,16 @@ export function latestWritingDraft(prompts) {
   return latest;
 }
 
-export function writeWritingDraft(previous, { promptId, text, remaining, phase }) {
+export function writeWritingDraft(previous, { promptId, title, text, remaining, phase }) {
   const current = readWritingDraft(promptId);
   if (current?.id !== previous?.id || current?.revision !== previous?.revision) {
     throw new Error("Bản nháp đã thay đổi ở tab khác. Bạn vẫn có thể nộp và lưu bài đang viết ở đây.");
   }
   if (current && current.text === text && current.phase === phase && current.remaining === remaining) return current;
-  const draft = { promptId, text, remaining, phase, updatedAt: Date.now(),
+  const draft = { promptId, title: title ?? previous?.title ?? null, text, remaining, phase, updatedAt: Date.now(),
     id: previous?.id ?? crypto.randomUUID(), revision: (previous?.revision ?? 0) + 1 };
   localStorage.setItem(storageKey(draftKey(promptId)), JSON.stringify(draft));
+  changedRecord("draft", promptId, draft);
   return draft;
 }
 
@@ -37,5 +38,6 @@ export function removeWritingDraft(draft) {
   const current = readWritingDraft(draft.promptId);
   if (current?.id === draft.id && current.revision === draft.revision) {
     localStorage.removeItem(storageKey(draftKey(draft.promptId)));
+    changedRecord("draft", draft.promptId, null);
   }
 }

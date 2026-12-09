@@ -1,3 +1,5 @@
+import { activeBudget } from "./modules/session-budget.js";
+import { dailyVocabulary } from "./modules/daily-vocabulary.js";
 import { practiceFormats, promptKind, prompts } from "./prompts.js";
 import { suggestedVocabulary } from "./modules/daily-vocabulary.js";
 import { readAttempts, saveAttempt } from "./storage.js";
@@ -8,6 +10,11 @@ import { readWritingDraft, removeWritingDraft, writeWritingDraft } from "./modul
 import { comparisonPanel, sameExercise } from "./modules/attempt-comparison.js";
 import { captureWritingMistakes } from "./modules/notebook-data.js";
 
+const incoming = new URLSearchParams(location.search);
+const budget = incoming.has("session") ? activeBudget(dailyVocabulary()) : null;
+function budgetForPrompt() {
+  return budget && Number(incoming.get("session")) === budget.minutes && incoming.get("prompt") === selectedPrompt.id ? budget : null;
+}
 const $ = selector => document.querySelector(selector);
 const modeButtons = [...document.querySelectorAll("[data-mode]")];
 const filterButtons = [...document.querySelectorAll("[data-filter]")];
@@ -88,6 +95,8 @@ function modelNotes(prompt) {
 
 function phaseDuration(state) {
   const format = practiceFormats[mode][promptKind(mode, selectedPrompt)];
+  const session = budgetForPrompt();
+  if (state === "writing" && session) return Math.min(format.respond, { 5: 120, 15: 480, 30: 1200 }[session.minutes]);
   return state === "preparation" ? format.prepare : format.respond;
 }
 
@@ -111,6 +120,13 @@ function renderPrompt() {
   $("#task-name").textContent = modeLabels[mode] + " · " + format.label;
   $("#prompt-title").textContent = selectedPrompt.title;
   fillPrompt($("#prompt-body"), selectedPrompt);
+  const session = budgetForPrompt();
+  const cue = $("#budget-instruction");
+  cue.hidden = !session;
+  if (session) {
+    const task = mode === "writing" && session.minutes === 5 ? "Viết một lời đáp ngắn gồm 1–2 câu." : "Hoàn thành bài luyện dưới đây.";
+    cue.textContent = task + (session.terms.length ? " Thử dùng một trong các cụm: " + session.terms.slice(0, 3).join(", ") + "." : "");
+  }
   $("#prompt-vocabulary").open = false;
   const suggestions = suggestedVocabulary(selectedPrompt);
   $("#prompt-vocabulary").hidden = !suggestions.length;
@@ -258,7 +274,7 @@ function persistDraft() {
   if (mode !== "writing" || !["writing", "review"].includes(phase)) return true;
   const remaining = deadline ? remainingSeconds(deadline) : secondsLeft;
   try {
-    draft = writeWritingDraft(draft, { promptId: selectedPrompt.id, text: writing.value, remaining, phase });
+    draft = writeWritingDraft(draft, { promptId: selectedPrompt.id, title: selectedPrompt.title, text: writing.value, remaining, phase });
     if (draftStatus.textContent !== "Đã lưu nháp trên trình duyệt.") draftStatus.textContent = "Đã lưu nháp trên trình duyệt.";
     draftProblem = false;
     return true;
@@ -598,6 +614,7 @@ document.addEventListener("click", event => {
     event.stopPropagation();
   } else if (hasUnsavedAttempt()) approvedNavigation = true;
 }, true);
+window.addEventListener("learning-synced", () => { if (phase === "idle") loadDraft(); refreshHistory(); });
 const params = new URLSearchParams(location.search);
 const requested = params.get("prompt");
 const initialMode = prompts.writing.some(item => item.id === requested) || (!requested && params.get("mode") === "writing") ? "writing" : "speaking";

@@ -1,3 +1,5 @@
+import { practiceUrl, scheduledTask } from "./today-session.js";
+import { activeBudget, budgetPractice } from "./session-budget.js";
 import { byId, element, save } from "./common.js";
 import { groups, subjectDecks } from "../data/vocabulary.js";
 import { dailySession } from "../data/guided-lessons.js";
@@ -61,6 +63,10 @@ export function initWordList(openFlashcards, openDailyFlashcards, engine) {
       (missed ? ` (gồm ${missed} từ từng làm sai)` : "") + (earlier ? ` · ${earlier} từ đã học trước khi đổi trình độ` : "");
     Object.assign(dailyProgress, { max: total || 1, value: doneToday.size });
     dailyNext.hidden = !total || doneToday.size !== total;
+    const task = scheduledTask(daily);
+    const nextLink = byId("daily-primary-next");
+    nextLink.href = activeBudget(daily) ? budgetPractice(daily) : task ? practiceUrl(task.prompt.id) : "./";
+    nextLink.textContent = task ? "Tiếp tục · " + task.label : "Xem buổi học hôm nay";
     byId("daily-flashcards").hidden = !daily.words.length;
     const personalize = byId("daily-personalize");
     personalize.href = learning.user ? "#account" : "#plan";
@@ -249,6 +255,7 @@ export function initWordList(openFlashcards, openDailyFlashcards, engine) {
   return {
     refresh: render,
     openToday,
+    openBudget() { openToday(); games.openBudget(); },
     openQuick() {
       openToday();
       const quick = byId("daily-quick-start");

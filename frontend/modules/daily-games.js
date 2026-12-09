@@ -1,3 +1,4 @@
+import { activeBudget, budgetWords, budgetPractice, markBudgetTerm } from "./session-budget.js";
 import { byId, element } from "./common.js";
 import { dailyEmail, initDailyInbox } from "./daily-inbox.js";
 import { contrastQuestions, initDailyContrasts } from "./daily-contrasts.js";
@@ -114,7 +115,8 @@ export function initDailyGames(engine, rememberQuickWord) {
     check.disabled = revealButton.disabled = false;
     if (!item) {
       count.textContent = `Đúng lượt đầu ${run.correct}/${run.total} · ${run.missed} từ đã lên lịch ôn ngày mai`;
-      if (run.mode === "quick" && nextQuickBatch().length) check.textContent = "Ôn lượt tiếp";
+      if (run.mode === "budget") check.textContent = "Dùng từ trong bài luyện";
+      else if (run.mode === "quick" && nextQuickBatch().length) check.textContent = "Ôn lượt tiếp";
       else check.textContent = run.mode === "game" ? "Chơi thêm" : "Về từ vựng hôm nay";
       return;
     }
@@ -157,7 +159,7 @@ export function initDailyGames(engine, rememberQuickWord) {
 
   async function saveFirstAnswer(active, word, correct) {
     const wasDue = active.dueTerms.has(word.term);
-    if (correct && active.mode === "quick" && !done.has(word.term) &&
+    if (correct && ["budget", "quick"].includes(active.mode) && !done.has(word.term) &&
         active.daily.words.some(assigned => assigned.term === word.term)) {
       if (wasDue && !active.daily.personal) await recordRecall(active.daily, word, "remembered");
       await rememberQuickWord(active.daily, word.term);
@@ -188,6 +190,7 @@ export function initDailyGames(engine, rememberQuickWord) {
           reason: revealed ? "revealed" : "wrong" });
       } else if (!retry && correct && active.dueTerms.has(word.term)) resolveWordMistake("recall", word.term);
       if (!retry && active.mode === "quick" && active.identity === identity) quickSeen.add(word.term);
+      if (active.mode === "budget" && !retry) markBudgetTerm(active.daily, word.term);
       if (run !== active) { updateDue(); return; }
       active.checked = true;
       if (!retry) {
@@ -254,7 +257,8 @@ export function initDailyGames(engine, rememberQuickWord) {
     event.preventDefault();
     if (!run || run.busy) return;
     if (!run.item) {
-      if (run.mode === "game") startRecall();
+      if (run.mode === "budget") location.assign(budgetPractice(daily));
+      else if (run.mode === "game") startRecall();
       else if (run.mode === "quick" && nextQuickBatch().length) startQuick();
       else back();
     } else if (run.checked) {
@@ -262,5 +266,14 @@ export function initDailyGames(engine, rememberQuickWord) {
       (run.item ? answer : check).focus();
     } else grade(false);
   };
-  return { update, listen: () => roleplay.listen() || listen(), reveal, close };
+  function openBudget() {
+    const s = activeBudget(daily);
+    if (!s) return startQuick();
+    const batch = budgetWords(daily, s);
+    if (!batch.length) { location.assign(budgetPractice(daily)); return; }
+    openRecall("budget", batch, "Ôn từ trong buổi " + s.minutes + " phút", daily.lesson.label, quickStart);
+    panel.scrollIntoView({ block: "start" });
+    answer.focus();
+  }
+  return { update, openBudget, listen: () => roleplay.listen() || listen(), reveal, close };
 }

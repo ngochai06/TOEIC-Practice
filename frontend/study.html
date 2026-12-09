@@ -26,7 +26,7 @@
         <a href="#listen"><span class="nav-glyph" aria-hidden="true">♪</span><span class="nav-label">Nghe và nhại</span></a>
         <a href="#speak"><span class="nav-glyph" aria-hidden="true">◉</span><span class="nav-label">Luyện nói từ</span></a>
         <a href="#translate"><span class="nav-glyph" aria-hidden="true">⇄</span><span class="nav-label">Luyện dịch câu</span></a>
-        <a href="#mini"><span class="nav-glyph" aria-hidden="true">◷</span><span class="nav-label">Đề mini TOEIC</span></a>
+        <a href="#mini"><span class="nav-glyph" aria-hidden="true">◷</span><span class="nav-label">Đề mini và thi thử</span></a>
       </div>
       <div class="study-nav-group" data-label="Hỗ trợ học">
         <h2>Hỗ trợ học</h2>
@@ -46,6 +46,9 @@
     <a class="library-item" href="#words"><span class="library-symbol" aria-hidden="true">Aa</span><div><h3>Từ vựng</h3><p>Tra nghĩa, nghe cách đọc và học từ theo chủ đề công việc.</p></div></a>
     <a class="library-item" href="#mini"><span class="library-symbol" aria-hidden="true">◷</span><div><h3>Đề mini</h3><p>Làm một bộ câu hỏi theo thời gian quy định rồi đối chiếu bài mẫu.</p></div></a>
   </div>
+  <div class="library-group"><h2>Thi thử trọn phần</h2><div class="library-links">
+    <a href="#mini/full-speaking">Speaking · 11 câu</a><a href="#mini/full-writing">Writing · 8 câu</a>
+  </div></div>
   <div class="library-group"><h2>Luyện từng kỹ năng</h2><div class="library-links">
     <a href="#vocab">Flashcard</a><a href="#cloze">Điền cụm từ</a><a href="#listen">Nghe và nhại</a><a href="#speak">Luyện nói từ</a><a href="#translate">Dịch câu</a>
   </div></div>
@@ -73,13 +76,15 @@
       <div id="daily-next-top">
         <div class="daily-next" id="daily-next" hidden>
           <p><strong>Đã hoàn thành nhóm từ hôm nay.</strong> Dùng lại các cụm vừa học trong trò chơi hoặc bài luyện.</p>
+          <a class="button primary" id="daily-primary-next" href="./">Tiếp tục buổi học</a>
+          <details><summary>Chọn bài luyện khác</summary>
           <div class="daily-game-choices">
             <button class="button primary" id="daily-recall-start" type="button">Đua nhớ từ</button>
             <button class="button subtle" id="daily-inbox-start" type="button">Hộp thư công sở</button>
             <button class="button subtle" id="daily-roleplay-start" type="button">Nói xử lý tình huống</button>
             <button class="button subtle" id="daily-contrast-start" type="button">Phân biệt từ dễ nhầm</button>
           </div>
-          <div class="actions"><button class="button subtle" id="daily-flashcards" type="button">Ôn flashcard hôm nay</button><a id="daily-writing" class="button subtle" href="#guide-email">Học viết email</a><a id="daily-speaking" class="button subtle" href="#guide-speaking">Học Speaking</a></div>
+          <div class="actions"><button class="button subtle" id="daily-flashcards" type="button">Ôn flashcard hôm nay</button><a id="daily-writing" class="button subtle" href="#guide-email">Học viết email</a><a id="daily-speaking" class="button subtle" href="#guide-speaking">Học Speaking</a></div></details>
         </div>
         <section class="daily-game" id="daily-game" aria-labelledby="daily-game-title" hidden>
           <div class="daily-game-heading">
@@ -438,7 +443,7 @@
 
 <section id="mini" class="columns" aria-labelledby="mini-heading" hidden>
   <article class="card panel">
-    <h2 id="mini-heading">Đề mini TOEIC</h2>
+    <h2 id="mini-heading">Đề mini và thi thử</h2>
     <div id="mini-setup">
       <label for="mini-set">Chọn đề</label><select id="mini-set"></select>
       <p class="practice-count" id="mini-duration" aria-live="polite"></p>
@@ -469,11 +474,14 @@
     <div id="mini-review" hidden>
       <h3 id="mini-review-heading" tabindex="-1">Bài mẫu và tự đánh giá</h3>
       <p class="practice-count" id="mini-review-count"></p>
+      <p id="mini-review-advice" class="practice-note"></p>
+      <button class="button subtle" id="mini-save-writing" hidden>Lưu bài Writing vào lịch sử</button>
+      <p id="mini-save-status" role="status"></p>
       <div id="mini-results"></div>
       <button class="button subtle" id="mini-restart">Chọn đề luyện tiếp</button>
     </div>
   </article>
-  <aside class="side"><h2>Canh giờ theo từng câu</h2><p>Mỗi câu tự nộp khi hết giờ. Rời mục này sẽ nộp câu đang làm. Bài mẫu và gợi ý tự đánh giá mở sau khi kết thúc đề.</p><p>Đây là đề luyện rút gọn. Bài làm và bản ghi của đề mini được giữ trong phiên đang mở.</p></aside>
+  <aside class="side"><h2>Canh giờ theo từng câu</h2><p>Mỗi câu tự nộp khi hết giờ. Rời mục này sẽ nộp câu đang làm. Bài mẫu và gợi ý tự đánh giá mở sau khi kết thúc đề.</p><p>Đề trọn phần tự chuyển câu. Giữ trang mở đến khi nộp bài. Bạn có thể lưu câu trả lời Writing vào lịch sử sau khi xem kết quả.</p></aside>
 </section>
 
 <section id="plan" class="columns" hidden><article class="card panel"><p class="overline" id="plan-summary">Kế hoạch cá nhân</p><h2>Lịch học của bạn</h2><p id="plan-progress" role="status"></p><progress id="plan-bar" max="1" value="0" aria-label="Tiến độ lộ trình"></progress><div id="days"></div></article>

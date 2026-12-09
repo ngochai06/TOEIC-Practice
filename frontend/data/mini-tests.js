@@ -1,3 +1,4 @@
+import { fullTests } from "./full-tests.js";
 import { prompts } from "../prompts.js";
 import { themedPromptId } from "./themed-prompts.js";
 
@@ -174,3 +175,5 @@ export const miniTests = [
   themedMini("writing-c", "writing", "Writing C · Đặt hàng, giao nhận và hóa đơn", ["orders", "shipping", "billing"]),
   themedMini("writing-d", "writing", "Writing D · Hỗ trợ, sự kiện và dịch vụ ăn uống", ["technology", "events", "catering"])
 ];
+
+miniTests.push(...fullTests(miniTests));

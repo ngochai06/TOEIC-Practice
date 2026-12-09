@@ -144,3 +144,31 @@ test("placement and calendar handle proficiency and local date boundaries", () =
   assert.equal(validDay("2027-02-29"), false);
   assert.equal(recommendedTarget(62), 20);
 });
+
+test("account sync isolates users, accepts retries and preserves a newer draft or tombstone", async t => {
+  const db = openDatabase(":memory:");
+  t.after(() => db.close());
+  const api = createLearningApi(db);
+  async function account(email) {
+    const res = await api(endpoint("register", "POST", { email, password }));
+    return { cookie: res.headers.get("set-cookie").split(";")[0], user: (await res.json()).user };
+  }
+  const a = await account("sync@example.test");
+  const b = await account("other@example.test");
+  const route = "records?owner=" + a.user.id;
+  const put = async (data, cookie = a.cookie) => (await api(endpoint(route, "PUT", data, cookie))).json();
+  const payload = { promptId: "w1", text: "first", id: "draft-one", updatedAt: instant, revision: 1, phase: "writing", remaining: 90 };
+  const first = { kind: "draft", key: "w1", base: 0, payload };
+  const saved = await put(first);
+  assert.ok(saved.revision > 0);
+  assert.deepEqual(await put(first), saved);
+  const conflict = await put({ ...first, payload: { ...payload, text: "another device" } });
+  assert.equal(conflict.conflict, true);
+  assert.deepEqual(conflict.payload, payload);
+  assert.equal((await api(endpoint(route, "GET", undefined, b.cookie))).status, 409);
+  assert.deepEqual((await (await api(endpoint("records?owner=" + b.user.id, "GET", undefined, b.cookie))).json()).records, []);
+  const deletion = await put({ ...first, base: saved.revision, payload: null });
+  const changes = (await (await api(endpoint(route + "&after=" + saved.revision, "GET", undefined, a.cookie))).json()).records;
+  assert.deepEqual(changes, [{ kind: "draft", key: "w1", revision: deletion.revision, payload: null }]);
+  assert.equal((await put(first)).conflict, true);
+});
