@@ -1,3 +1,4 @@
+import { attachHint, attachReview } from "./modules/inline-coach.js";
 import { activeBudget } from "./modules/session-budget.js";
 import { dailyVocabulary } from "./modules/daily-vocabulary.js";
 import { practiceFormats, promptKind, prompts } from "./prompts.js";
@@ -45,6 +46,9 @@ let historyFilter = "all";
 let historyRequest = 0;
 let draft = null;
 let draftProblem = false;
+let releaseHint, reviewer;
+let reviewing = false;
+let revising = false;
 let approvedNavigation = false;
 
 const states = {
@@ -110,7 +114,8 @@ function updatePracticeRoute({ resume = false, view } = {}) {
 }
 
 function renderPrompt() {
-  $("#hint-link").href = "./study.html?hint=" + encodeURIComponent(selectedPrompt.id) + "#tutor";
+  releaseHint?.();
+  releaseHint = attachHint($("#hint-link"), $("#hint-panel"), mode, selectedPrompt);
   const kind = promptKind(mode, selectedPrompt);
   pronunciation.setReference(mode === "speaking" && kind === "aloud" ? selectedPrompt.question : "");
   const format = practiceFormats[mode][kind];
@@ -182,7 +187,11 @@ function updateControls() {
   taskSelect.disabled = select.disabled = phase !== "idle";
   randomPrompt.disabled = phase !== "idle" || select.options.length < 2;
   for (const button of modeButtons) button.disabled = phase !== "idle";
-  writing.disabled = phase !== "writing";
+  if (reviewing && phase === "review") $("#main-action").disabled = true;
+  writing.disabled = phase !== "writing" && !(phase === "review" && revising);
+  $("#revise-writing").hidden = mode !== "writing" || phase !== "review" || revising;
+  $("#answer-review").hidden = !["writing", "review", "saving"].includes(phase);
+  reviewer?.refresh();
   const model = $("#prompt-model");
   model.hidden = !model.childElementCount || !["review", "saving"].includes(phase);
   if (mode === "speaking") {
@@ -238,6 +247,16 @@ function removePreview() {
   preview.load();
 }
 
+function resetReview(initial = {}) {
+  reviewer?.dispose();
+  reviewing = revising = false;
+  reviewer = attachReview($("#answer-review"), {
+    mode, prompt: selectedPrompt, initial, writing: () => writing.value, audio: () => recordedAudio?.blob,
+    onReviewed() { if (mode === "writing") persistDraft(); },
+    onBusy(value) { reviewing = value; updateControls(); }
+  });
+}
+
 function resetAttempt() {
   stopClock();
   const previousRecorder = recorder;
@@ -252,6 +271,7 @@ function resetAttempt() {
   draftProblem = false;
   draftStatus.textContent = "";
   writing.value = "";
+  resetReview();
   updateWordCount();
   phase = "idle";
   const time = phaseDuration(mode === "speaking" ? "preparation" : "writing");
@@ -264,6 +284,7 @@ function loadDraft() {
   draft = mode === "writing" ? readWritingDraft(selectedPrompt.id) : null;
   if (!draft) return;
   writing.value = draft.text;
+  resetReview(draft);
   updateWordCount();
   showClock(Math.min(draft.remaining, phaseDuration("writing")), phaseDuration("writing"));
   draftStatus.textContent = "Đã tìm thấy bản nháp của đề này trên trình duyệt.";
@@ -274,7 +295,8 @@ function persistDraft() {
   if (mode !== "writing" || !["writing", "review"].includes(phase)) return true;
   const remaining = deadline ? remainingSeconds(deadline) : secondsLeft;
   try {
-    draft = writeWritingDraft(draft, { promptId: selectedPrompt.id, title: selectedPrompt.title, text: writing.value, remaining, phase });
+    draft = writeWritingDraft(draft, { promptId: selectedPrompt.id, title: selectedPrompt.title,
+      text: writing.value, remaining, phase, feedback: reviewer.snapshot().feedback });
     if (draftStatus.textContent !== "Đã lưu nháp trên trình duyệt.") draftStatus.textContent = "Đã lưu nháp trên trình duyệt.";
     draftProblem = false;
     return true;
@@ -409,7 +431,7 @@ async function saveCurrent() {
     : { text: writing.value.trim() };
   try {
     const id = mode === "writing" && draft && !draftProblem ? draft.id : crypto.randomUUID();
-    await saveAttempt({ id, mode, prompt: selectedPrompt, savedAt: Date.now(), ...answer });
+    await saveAttempt({ id, mode, prompt: selectedPrompt, savedAt: Date.now(), ...answer, ...reviewer.snapshot() });
   } catch {
     phase = "review";
     updateControls();
@@ -470,8 +492,8 @@ function makeHistoryItem(attempt) {
   body.lang = "en";
   fillPrompt(body, attempt.prompt);
   savedPrompt.append(node("summary", "Xem đề bài"), body);
-  const review = node("a", "Mở bài với gia sư AI");
-  review.href = "./study.html?attempt=" + encodeURIComponent(attempt.id) + "#tutor";
+  const review = node("section", undefined, "coach-panel");
+  review.setAttribute("aria-label", "Nhận xét bài đã lưu");
   panel.append(savedPrompt);
   const notes = modelNotes(attempt.prompt);
   if (notes) panel.append(notes);
@@ -485,7 +507,14 @@ function makeHistoryItem(attempt) {
   panel.addEventListener("toggle", function addComparison() {
     if (!panel.open) return;
     panel.removeEventListener("toggle", addComparison);
-    const index = history.indexOf(attempt);
+    attachReview(review, {
+      mode: attempt.mode, prompt: attempt.prompt, writing: () => attempt.text, audio: () => attempt.audio,
+      initial: attempt, async onReviewed(result) {
+        await saveAttempt({ ...attempt, ...result });
+        Object.assign(attempt, result);
+      }
+    });
+    const index = history.findIndex(item => item.id === attempt.id);
     const previous = history.slice(index + 1).filter(item => sameExercise(attempt, item));
     if (previous.length) panel.append(comparisonPanel(attempt, previous, time => dateFormat.format(new Date(time)), speakers));
   });
@@ -506,11 +535,16 @@ async function refreshHistory() {
   try {
     const items = await readAttempts();
     if (currentRequest !== historyRequest) return;
-    history = items;
+    const changed = items.length !== history.length || items.some((item, i) => {
+      const old = history[i];
+      return old.id !== item.id || old.savedAt !== item.savedAt || old.feedback !== item.feedback ||
+        old.transcript !== item.transcript || old.text !== item.text;
+    });
+    if (changed) history = items;
     $("#history-message").textContent = "";
     $("#history-count").textContent = history.length;
     $("#history-count").hidden = !history.length;
-    if (!$("#history-view").hidden) renderHistory();
+    if (changed && !$("#history-view").hidden) renderHistory();
   } catch {
     if (currentRequest !== historyRequest) return;
     $("#history-message").textContent = "Không mở được lịch sử. Hãy kiểm tra quyền lưu trữ của trình duyệt rồi mở lại mục này.";
@@ -567,7 +601,12 @@ randomPrompt.addEventListener("click", () => {
   const choice = choices[Math.floor(Math.random() * choices.length)];
   if (choice) setTask(taskSelect.value, choice.value);
 });
-writing.addEventListener("input", () => { updateWordCount(); persistDraft(); });
+$("#revise-writing").onclick = () => {
+  revising = true;
+  updateControls();
+  writing.focus();
+};
+writing.addEventListener("input", () => { updateWordCount(); persistDraft(); updateControls(); });
 document.addEventListener("visibilitychange", () => { tick(); if (document.hidden) persistDraft(); });
 window.addEventListener("pagehide", () => {
   persistDraft();

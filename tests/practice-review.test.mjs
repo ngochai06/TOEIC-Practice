@@ -20,7 +20,10 @@ test("writing drafts restore remaining time and isolate exercises and learners",
   const draft = writeWritingDraft(null, entry);
   assert.deepEqual(readWritingDraft("w1"), draft);
   assert.equal(readWritingDraft("w2"), null);
-  const newer = writeWritingDraft(draft, { ...entry, text: "Dear Maya, could we meet tomorrow?", phase: "review", remaining: 0 });
+  const reviewed = writeWritingDraft(draft, { ...entry, feedback: "Add your proposed meeting time." });
+  assert.equal(readWritingDraft("w1").feedback, "Add your proposed meeting time.");
+  const newer = writeWritingDraft(reviewed, { ...entry, text: "Dear Maya, could we meet tomorrow?", phase: "review", remaining: 0 });
+  assert.equal(readWritingDraft("w1").feedback, undefined);
   assert.equal(newer.id, draft.id);
   assert.throws(() => writeWritingDraft(draft, entry), /tab/);
   removeWritingDraft(draft);

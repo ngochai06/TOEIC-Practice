@@ -1,4 +1,5 @@
 import { saveAttempt } from "../storage.js";
+import { attachReview } from "./inline-coach.js";
 import { miniTests } from "../data/mini-tests.js";
 import { formatClock, remainingSeconds } from "./clock.js";
 import { byId, element } from "./common.js";
@@ -180,17 +181,21 @@ export function initMiniTest() {
     const status = byId("mini-save-status");
     status.textContent = "";
     const result = exam;
+    async function saveWritingAnswer(a, i) {
+      const task = result.set.questions[i];
+      a.savedId ??= crypto.randomUUID();
+      a.savedAt ??= Date.now();
+      await saveAttempt({ id: a.savedId, savedAt: a.savedAt, mode: "writing", text: a.text,
+        ...(a.feedback ? { feedback: a.feedback } : {}),
+        prompt: { id: result.set.id + "-" + (i + 1), title: result.set.label + " · Câu " + (i + 1),
+          kind: "essay", question: task.text, photo: task.photo, instruction: task.instruction, sample: task.sample } });
+    }
     save.onclick = async () => {
       save.disabled = true;
       try {
         for (const [i, a] of result.answers.entries()) {
           if (!a.text) continue;
-          const task = result.set.questions[i];
-          a.savedId ??= crypto.randomUUID();
-          a.savedAt ??= Date.now();
-          await saveAttempt({ id: a.savedId, savedAt: a.savedAt, mode: "writing", text: a.text,
-            prompt: { id: result.set.id + "-" + (i + 1), title: result.set.label + " · Câu " + (i + 1),
-              kind: "essay", question: task.text, instruction: task.instruction, sample: task.sample } });
+          await saveWritingAnswer(a, i);
         }
         if (exam === result) status.textContent = "Đã lưu các câu đã viết vào Bài đã lưu.";
       } catch {
@@ -259,6 +264,17 @@ export function initMiniTest() {
         });
         details.append(element("h4", "Bài nói của bạn"), player, feedback);
       }
+      if (submission?.text || submission?.audio) {
+        const panel = element("section", undefined, "coach-panel");
+        details.append(panel);
+        submission.coach = attachReview(panel, { mode: result.set.mode, prompt: task,
+          writing: () => submission.text, audio: () => submission.audio,
+          async onReviewed(notes) {
+            Object.assign(submission, notes);
+            if (submission.savedId) await saveWritingAnswer(submission, index);
+          }
+        });
+      }
       const sample = element("p", task.sample);
       sample.className = "mini-copy";
       sample.lang = "en";
@@ -313,6 +329,7 @@ export function initMiniTest() {
     byId("mini-results").replaceChildren();
     exam.answers.forEach(submission => {
       submission.pronunciation?.reset();
+      submission.coach?.dispose();
       if (submission.url) URL.revokeObjectURL(submission.url);
     });
     exam = undefined;

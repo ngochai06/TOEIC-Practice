@@ -59,8 +59,9 @@
           <details class="translation-hint" id="prompt-vocabulary"><summary>Từ vựng gợi ý</summary><div id="prompt-words"></div></details>
           <div class="actions prompt-tutor">
             <a id="practice-guide-link" class="button subtle" target="_blank" rel="noopener" href="./study.html#guide-speaking">Cách làm bài</a>
-            <a id="hint-link" class="study-link" target="_blank" rel="noopener" href="./study.html#tutor">Gợi ý từ gia sư <span aria-hidden="true">↗</span></a>
+            <button id="hint-link" class="button subtle" type="button" aria-expanded="false" aria-controls="hint-panel">Gợi ý từ gia sư</button>
           </div>
+          <section id="hint-panel" class="coach-panel" aria-label="Gợi ý cho đề này" hidden></section>
           <div id="speaking-area" class="response-box">
             <p id="speaking-note">Bật mic khi bắt đầu. Bạn có thể nghe lại bản ghi trước khi lưu bài.</p>
             <audio id="recording-preview" controls preload="metadata" aria-label="Nghe thử bản ghi âm" hidden></audio>
@@ -69,9 +70,11 @@
           <div id="writing-area" class="response-box" hidden>
             <label for="writing-response">Bài viết của bạn</label>
             <textarea id="writing-response" lang="en" placeholder="Bắt đầu làm bài để viết câu trả lời…" maxlength="12000" disabled></textarea>
+            <button id="revise-writing" class="button subtle" type="button" hidden>Chỉnh sửa bài viết</button>
             <p id="word-count" class="word-count">0 từ</p>
             <p id="writing-draft-status" class="practice-note"></p>
           </div>
+          <section id="answer-review" class="coach-panel" aria-label="Nhận xét của gia sư" hidden></section>
           <div id="prompt-model" hidden></div>
         </article>
 

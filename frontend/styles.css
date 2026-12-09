@@ -238,3 +238,12 @@ progress::-moz-progress-bar { background: var(--warm); }
 @media (prefers-reduced-motion: no-preference) {
   .button, .skill { transition: background-color .14s ease, border-color .14s ease; }
 }
+.coach-panel { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border, #c8d6d3); border-radius: .75rem; }
+.coach-panel > .practice-note { display: block; margin: .5rem 0; }
+.coach-panel .practice-note:empty, .coach-copy:empty { display: none; }
+.coach-copy { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.coach-follow { margin-top: .8rem; display: grid; gap: .5rem; }
+.coach-follow button { justify-self: start; }
+.coach-panel label { display: grid; gap: .4rem; }
+.coach-panel textarea, .coach-panel input { box-sizing: border-box; width: 100%; font: inherit; padding: .55rem; }
+.coach-panel [hidden] { display: none; }
