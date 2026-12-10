@@ -207,7 +207,7 @@ progress::-moz-progress-bar { background: var(--warm); }
   .topbar-inner, .container, .footer { width: min(100% - 1.5rem, 75rem); }
   .topbar-inner {grid-template-columns:minmax(0,1fr) auto;gap:.35rem .6rem;padding-block:.55rem .35rem}
   .topbar-inner > .account-navigation {grid-column:2;grid-row:1}
-  .topbar-inner > .main-navigation {grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.1rem}
+  .topbar-inner > .main-navigation {grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.1rem}
   .main-navigation a {min-height:2.75rem;padding:.3rem .15rem}
   .container { padding-block: 1rem 1.8rem; }
   .page-banner { min-height: 8.6rem; margin-bottom: 1rem; }
