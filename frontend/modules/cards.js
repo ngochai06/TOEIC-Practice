@@ -4,6 +4,7 @@ import { canSpeak, speakEnglish } from "./speech.js";
 import { filterVocabulary, learnedTerms, saveCardRating } from "./vocabulary-progress.js";
 import { dailyVocabulary } from "./daily-vocabulary.js";
 import { levels } from "../data/levels.js";
+import { b2Decks } from "../data/b2-decks.js";
 import { learning, updateDailyWord } from "./learning-client.js";
 
 const dayMs = 86400000;
@@ -25,6 +26,7 @@ export function initCards() {
   const skip = byId("card-skip");
   const listen = byId("card-listen");
   const practice = byId("card-speak");
+  const task = byId("card-task");
   const browseMatches = byId("card-browse-matches");
   let records = read("cards", {});
   let card;
@@ -37,6 +39,14 @@ export function initCards() {
   let ratedDay;
 
   fillDeckSelect(deck);
+  for (const set of b2Decks) {
+    const option = Array.from(deck.options).find(item => item.value === set.id);
+    if (!option) continue;
+    const link = document.createElement("a");
+    link.href = "./study.html?deck=" + set.id + "#vocab";
+    link.textContent = option.textContent.replace(/^B2 /, "");
+    byId("b2-deck-links").append(link);
+  }
   level.replaceChildren(new Option("Tất cả cấp độ", "all"), ...levels.map(band => new Option(band, band)));
 
   function setFlipped(flipped) {
@@ -45,6 +55,7 @@ export function initCards() {
     skip.hidden = !flipped || browsing || poolSize < 2;
     listen.hidden = !canSpeak() || (!flipped && direction.value === "vi-en");
     practice.hidden = !flipped;
+    task.hidden = !flipped || !task.hasAttribute("href");
     flip.setAttribute("aria-expanded", String(flipped));
     flip.classList.toggle("primary", !flipped || browsing);
     flip.classList.toggle("subtle", flipped && !browsing);
@@ -92,6 +103,11 @@ export function initCards() {
       byId("card-example-vi").textContent = card.exampleVi || "";
       byId("card-example-vi").hidden = !card.exampleVi;
       practice.href = "#speak/" + encodeURIComponent(card.term);
+      const set = b2Decks.find(item => item.id === card.deckId);
+      if (set) {
+        task.href = "./practice.html?" + new URLSearchParams({ prompt: set.promptId, term: card.term });
+        task.textContent = set.promptId.startsWith("s") ? "Dùng cụm này trong bài nói" : "Dùng cụm này trong bài viết";
+      } else task.removeAttribute("href");
       setFlipped(false);
     } else if (today) {
       note.textContent = matching.length ? "Đã ôn hết nhóm hôm nay." : daily.personal && !learning.plan

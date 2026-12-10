@@ -2,6 +2,8 @@ import { attachHint, attachReview } from "./modules/inline-coach.js";
 import { activeBudget } from "./modules/session-budget.js";
 import { dailyVocabulary } from "./modules/daily-vocabulary.js";
 import { practiceFormats, promptKind, prompts } from "./prompts.js";
+import { vocabulary } from "./data/vocabulary.js";
+import { b2Decks } from "./data/b2-decks.js";
 import { suggestedVocabulary } from "./modules/daily-vocabulary.js";
 import { readAttempts, saveAttempt } from "./storage.js";
 import { formatClock, remainingSeconds } from "./modules/clock.js";
@@ -132,8 +134,10 @@ function renderPrompt() {
     const task = mode === "writing" && session.minutes === 5 ? "Viết một lời đáp ngắn gồm 1–2 câu." : "Hoàn thành bài luyện dưới đây.";
     cue.textContent = task + (session.terms.length ? " Thử dùng một trong các cụm: " + session.terms.slice(0, 3).join(", ") + "." : "");
   }
-  $("#prompt-vocabulary").open = false;
-  const suggestions = suggestedVocabulary(selectedPrompt);
+  const targetWord = incoming.get("prompt") === selectedPrompt.id && vocabulary.find(word =>
+    word.term === incoming.get("term") && b2Decks.some(set => set.id === word.deckId && set.promptId === selectedPrompt.id));
+  $("#prompt-vocabulary").open = Boolean(targetWord);
+  const suggestions = targetWord ? [{ ...targetWord, usage: "Thử dùng cụm này để trả lời đề theo ý của bạn.", usageExample: targetWord.example }] : suggestedVocabulary(selectedPrompt);
   $("#prompt-vocabulary").hidden = !suggestions.length;
   showVocabularyNotes($("#prompt-words"), suggestions);
   const notes = modelNotes(selectedPrompt);

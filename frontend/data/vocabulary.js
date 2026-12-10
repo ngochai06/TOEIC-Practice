@@ -1,5 +1,6 @@
 import { topics } from "./topics.js";
 import { practiceTopics } from "./practice-topics.js";
+import { b2Decks } from "./b2-decks.js";
 import { pronunciations } from "./pronunciations.js";
 import { foundation } from "./foundation.js";
 import { estimatedLevel } from "./levels.js";
@@ -216,7 +217,7 @@ export const groups = [
   }
 ];
 
-export const subjectDecks = [...workplaceDecks, ...practiceTopics, ...topics, foundation];
+export const subjectDecks = [...workplaceDecks, ...practiceTopics, ...topics, foundation, ...b2Decks];
 export const vocabularyDecks = [...groups, ...subjectDecks];
 export const vocabulary = vocabularyDecks.flatMap(deck => deck.words.map(([term, meaning, example, exampleVi, ipa, level, referenceLevel]) => ({
   deckId: deck.id, deckLabel: deck.label, term, ipa: ipa ?? pronunciations[term], meaning, example, exampleVi,

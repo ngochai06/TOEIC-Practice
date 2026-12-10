@@ -21,7 +21,9 @@ const legacyTheme = {
   "s-info": "events", "s-opinion": "projects", "w-picture": "facilities", "w-email": "correspondence",
   "w-essay": "workplace-policy", "speaking-opinions": "projects", "speaking-interactions": "meetings",
   "writing-email-tone": "correspondence", "writing-email-actions": "service",
-  "writing-essay-links": "projects", "workplace-arguments": "workplace-policy"
+  "writing-essay-links": "projects", "workplace-arguments": "workplace-policy",
+  "b2-position": "workplace-policy", "b2-discussion": "meetings", "b2-options": "technology",
+  "b2-requests": "orders", "b2-remedies": "service", "b2-evidence": "training"
 };
 
 export const themeForDeck = id => id.startsWith("workplace-") && id !== "workplace-arguments"
