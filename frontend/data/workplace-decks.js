@@ -23,6 +23,8 @@ const legacyTheme = {
   "writing-email-tone": "correspondence", "writing-email-actions": "service",
   "writing-essay-links": "projects", "workplace-arguments": "workplace-policy",
   "b2-position": "workplace-policy", "b2-discussion": "meetings", "b2-options": "technology",
+  "b1-commute": "business-travel", "b1-welcome": "recruitment", "b1-meeting": "meetings",
+  "b1-delivery": "shipping", "b1-report": "projects", "b1-billing": "billing",
   "b2-requests": "orders", "b2-remedies": "service", "b2-evidence": "training"
 };
 

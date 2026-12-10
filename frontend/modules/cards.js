@@ -4,7 +4,7 @@ import { canSpeak, speakEnglish } from "./speech.js";
 import { filterVocabulary, learnedTerms, saveCardRating } from "./vocabulary-progress.js";
 import { dailyVocabulary } from "./daily-vocabulary.js";
 import { levels } from "../data/levels.js";
-import { b2Decks } from "../data/b2-decks.js";
+import { skillDecks } from "../data/vocabulary.js";
 import { learning, updateDailyWord } from "./learning-client.js";
 
 const dayMs = 86400000;
@@ -39,13 +39,13 @@ export function initCards() {
   let ratedDay;
 
   fillDeckSelect(deck);
-  for (const set of b2Decks) {
+  for (const set of skillDecks) {
     const option = Array.from(deck.options).find(item => item.value === set.id);
     if (!option) continue;
     const link = document.createElement("a");
     link.href = "./study.html?deck=" + set.id + "#vocab";
-    link.textContent = option.textContent.replace(/^B2 /, "");
-    byId("b2-deck-links").append(link);
+    link.textContent = option.textContent.replace(/^B[12] /, "");
+    byId(set.level.toLowerCase() + "-deck-links").append(link);
   }
   level.replaceChildren(new Option("Tất cả cấp độ", "all"), ...levels.map(band => new Option(band, band)));
 
@@ -103,10 +103,11 @@ export function initCards() {
       byId("card-example-vi").textContent = card.exampleVi || "";
       byId("card-example-vi").hidden = !card.exampleVi;
       practice.href = "#speak/" + encodeURIComponent(card.term);
-      const set = b2Decks.find(item => item.id === card.deckId);
+      const set = skillDecks.find(item => item.id === card.deckId);
       if (set) {
         task.href = "./practice.html?" + new URLSearchParams({ prompt: set.promptId, term: card.term });
-        task.textContent = set.promptId.startsWith("s") ? "Dùng cụm này trong bài nói" : "Dùng cụm này trong bài viết";
+        const kind = card.term.includes(" ") ? "cụm này" : "từ này";
+        task.textContent = "Dùng " + kind + (set.promptId.startsWith("s") ? " trong bài nói" : " trong bài viết");
       } else task.removeAttribute("href");
       setFlipped(false);
     } else if (today) {

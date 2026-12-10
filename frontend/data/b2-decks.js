@@ -87,6 +87,6 @@ the underlying assumption|giả định làm cơ sở cho lập luận|The under
 ];
 
 export const b2Decks = sets.map(([id, label, promptId, content]) => ({
-  id, label, promptId,
+  id, label, promptId, level: "B2",
   words: content.trim().split("\n").map(line => [...line.split("|"), "B2"])
 }));
