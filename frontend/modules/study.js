@@ -5,6 +5,7 @@ import { initGuidedPractice } from "./guided-practice.js";
 import { initListening } from "./listening.js";
 import { initMiniTest } from "./mini-test.js";
 import { initStories } from "./stories.js";
+import { initNews } from "./news.js";
 import { initRoadmap } from "./roadmap.js";
 import { initSpeaking } from "./speaking.js";
 import { clickShortcut, initShortcuts } from "./shortcuts.js";
@@ -22,7 +23,7 @@ import { learning, refreshPlan } from "./learning-client.js";
 const defaultSection = new URLSearchParams(location.search).has("deck") ? "vocab" : "library";
 const engineStatus = provider();
 const speaking = initSpeaking(engineStatus);
-const panels = { speak: speaking, listen: initListening(), mini: initMiniTest(), stories: initStories() };
+const panels = { speak: speaking, listen: initListening(), mini: initMiniTest(), stories: initStories(), news: initNews() };
 const cards = initCards();
 const notebook = initNotebook();
 const guided = initGuidedPractice();
@@ -65,7 +66,7 @@ function show() {
     panels[activeTab]?.leave();
   }
   activeTab = tab;
-  layout.classList.toggle("study-overview", ["library", "notebook", "stories"].includes(tab));
+  layout.classList.toggle("study-overview", ["library", "notebook", "stories", "news"].includes(tab));
   const mainLink = document.getElementById(tab === "notebook" ? "notebook-nav" : "library-nav");
   for (const link of document.querySelectorAll(".main-navigation a")) link.removeAttribute("aria-current");
   if (tab !== "account") mainLink.setAttribute("aria-current", ["notebook","library"].includes(tab) ? "page" : "true");
@@ -77,6 +78,7 @@ function show() {
   }
   mobileSelect.value = tab;
   if (tab === "stories") panels.stories.open(term, branch);
+  if (tab === "news") panels.news.open(term);
   if (tab === "words" && term === "today") words.openToday();
   else if (tab === "words" && term === "session") words.openBudget();
   else if (tab === "words" && term === "quick") words.openQuick();
@@ -93,7 +95,7 @@ function show() {
       document.getElementById("notebook-start").click();
   }
   if (tab === "mini" && term) panels.mini.selectSet(term);
-  if (changing && layout.getBoundingClientRect().top < 0) layout.scrollIntoView({ block: "start" });
+  if ((changing || tab === "stories" || tab === "news") && layout.getBoundingClientRect().top < 0) layout.scrollIntoView({ block: "start" });
   if (tab === "speak" && term) {
     try {
       speaking.openTerm(decodeURIComponent(term));
@@ -117,7 +119,7 @@ initShortcuts(() => activeTab, {
   translate: { Alt: () => clickShortcut("translate-reveal") }
 });
 window.addEventListener("hashchange", show);
-window.addEventListener("pageshow", event => { if (event.persisted && activeTab === "stories") show(); });
+window.addEventListener("pageshow", event => { if (event.persisted && ["stories", "news"].includes(activeTab)) show(); });
 window.addEventListener("storage", event => {
   if (activeTab === "notebook" && [null, storageKey(notebookKey), storageKey("cloze.mistakes")].includes(event.key) &&
       document.getElementById("notebook-practice").hidden && !document.getElementById("notebook-add").open) notebook.refresh();

@@ -3,9 +3,11 @@ import { sameEnglishWords } from "./english-answer.js";
 import { recordWordMistake, resolveWordMistake } from "./notebook-data.js";
 import { canSpeak, speakEnglish } from "./speech.js";
 
-export function storyWords(words, title, beforeListen) {
+export function storyWords(words, title, beforeListen, { kind = "story", source = "Truyện song ngữ", markedOnly = false } = {}) {
   const section = element("details", undefined, "story-glossary");
-  section.append(element("summary", title));
+  const summary = element("summary", title);
+  section.append(summary);
+  const storage = kind + "-words";
   for (const [term, meaning, example] of words) {
     const card = element("article");
     const heading = element("h4", term);
@@ -17,15 +19,22 @@ export function storyWords(words, title, beforeListen) {
     const bookmark = element("button", undefined, "button subtle");
     bookmark.type = "button";
     function mark() {
-      const selected = read("story-words", []).includes(term);
+      const selected = read(storage, []).includes(term);
       bookmark.setAttribute("aria-pressed", String(selected));
       bookmark.textContent = selected ? "Đã đánh dấu" : "Đánh dấu để ôn";
     }
     bookmark.onclick = () => {
-      const saved = new Set(read("story-words", []));
+      const saved = new Set(read(storage, []));
       if (saved.has(term)) saved.delete(term); else saved.add(term);
-      save("story-words", [...saved]);
+      save(storage, [...saved]);
       mark();
+      if (markedOnly && !saved.has(term)) {
+        card.remove();
+        const count = section.querySelectorAll("article").length;
+        summary.textContent = "Cụm từ đã đánh dấu (" + count + ")";
+        if (!count) section.open = false;
+        summary.focus();
+      }
     };
     mark();
     const actions = element("div", undefined, "actions");
@@ -58,10 +67,10 @@ export function storyWords(words, title, beforeListen) {
     form.onsubmit = e => {
       e.preventDefault();
       if (sameEnglishWords(input.value, term)) {
-        resolveWordMistake("story", term);
+        resolveWordMistake(kind, term);
         status.textContent = "Đúng rồi! " + example;
       } else {
-        recordWordMistake("story", { term, meaning, example }, { question: cloze, submitted: input.value, source: "Truyện song ngữ" });
+        recordWordMistake(kind, { term, meaning, example }, { question: cloze, submitted: input.value, source });
         status.textContent = "Chưa khớp. Câu này đã vào Sổ lỗi. Bạn có thể thử lại hoặc mở cụm từ.";
       }
     };

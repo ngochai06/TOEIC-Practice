@@ -1,13 +1,12 @@
 import { element, read, save } from "./common.js";
 import { storyCues } from "../data/story-cues.js";
 
-export function storyNarration(story) {
-  const cues = storyCues[story.id];
+export function storyNarration(story, cues = storyCues[story.id], wholeLabel = "Nghe cả đoạn") {
   const audio = element("audio");
   audio.preload = "none";
   audio.src = "./assets/narration/" + story.id + ".m4a";
   const controls = element("div", undefined, "story-listen");
-  const whole = element("button", "▶ Nghe cả đoạn", "button primary");
+  const whole = element("button", "▶ " + wholeLabel, "button primary");
   const speed = element("select");
   const label = element("label", "Tốc độ ");
   for (const rate of [0.75, 1, 1.25]) speed.add(new Option(rate + "×", rate));
@@ -23,13 +22,14 @@ export function storyNarration(story) {
   function render() {
     const readingAll = selection?.all;
     whole.disabled = locked;
-    whole.textContent = readingAll ? (selection.paused ? "▶ Nghe tiếp" : "Ⅱ Tạm dừng") : "▶ Nghe cả đoạn";
-    for (const [index, { row, button }] of lines) {
+    whole.textContent = readingAll ? (selection.paused ? "▶ Nghe tiếp" : "Ⅱ Tạm dừng") : "▶ " + wholeLabel;
+    for (const [index, { row, button, english }] of lines) {
       const current = selection && index >= selection.start && index < selection.end &&
         audio.currentTime >= cues[index] && audio.currentTime < cues[index + 1];
       row.classList.toggle("story-current", Boolean(current));
       button.disabled = locked;
       button.textContent = current && !readingAll ? "■ Dừng" : "▶ Nghe";
+      button.setAttribute("aria-label", (current && !readingAll ? "Dừng đọc " : "Nghe ") + english);
     }
   }
   function stop() {
@@ -71,7 +71,7 @@ export function storyNarration(story) {
     }
     selection = { start, end, all, paused: false };
     window.speechSynthesis?.cancel();
-    for (const other of document.querySelectorAll("#stories audio")) if (other !== audio) other.pause();
+    for (const other of controls.closest("article")?.querySelectorAll("audio") ?? []) if (other !== audio) other.pause();
     status.textContent = "";
     audio.playbackRate = Number(speed.value);
     render();
@@ -97,9 +97,9 @@ export function storyNarration(story) {
     summary.lang = "en";
     pair.append(summary, element("p", vietnamese));
     const button = element("button", "▶ Nghe", "story-replay");
-    button.setAttribute("aria-label", "Nghe lời thoại: " + english);
+    button.setAttribute("aria-label", "Nghe " + english);
     button.onclick = () => play(index, index + 1, false);
-    lines.set(index, { row, button });
+    lines.set(index, { row, button, english });
     row.append(pair, button);
     return row;
   }

@@ -40,7 +40,7 @@ export function storySpeaking(panel, prompt, previous, narration) {
     tutor.querySelector("details").open = true;
   }
   record.onclick = async () => {
-    if (device?.recording) { device.stop(); return; }
+    if (device?.recording) { record.disabled = true; device.stop(); return; }
     record.disabled = true;
     narration.lock(true);
     player.pause();
@@ -54,7 +54,7 @@ export function storySpeaking(panel, prompt, previous, narration) {
       record.textContent = "Dừng ghi âm";
       record.disabled = false;
       status.textContent = "Đang ghi âm…";
-      timer = setTimeout(() => device?.stop(), 45000);
+      timer = setTimeout(() => { record.disabled = true; device?.stop(); }, 45000);
       const audio = await device.result;
       if (closed) return;
       if (!audio.size) throw new Error("Bản ghi trống. Hãy thử lại.");

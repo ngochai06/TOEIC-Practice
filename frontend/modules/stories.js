@@ -1,13 +1,13 @@
 import { storyPromptId, storyTask } from "../data/travel-stories.js";
 import { series, stories } from "../data/story-series.js";
-import { readAttempts, saveAttempt } from "../storage.js";
+import { readAttempts } from "../storage.js";
 import { element, read, save } from "./common.js";
-import { attachReview } from "./inline-coach.js";
+import { composeEmail } from "./reading-email.js";
 import { learning } from "./learning-client.js";
 import { storySpeaking } from "./story-speaking.js";
 import { storyWords } from "./story-words.js";
 import { storyNarration } from "./story-narration.js";
-import { readWritingDraft, removeWritingDraft, writeWritingDraft } from "./writing-drafts.js";
+import { readWritingDraft } from "./writing-drafts.js";
 
 function link(label, href, style = "study-link") {
   const a = element("a", label, style);
@@ -51,67 +51,7 @@ function overview(root) {
   root.append(header, budget, list);
   const marked = new Set(read("story-words", []));
   const words = stories.flatMap(s => s.words).filter(([term]) => marked.has(term));
-  if (words.length) root.append(storyWords(words, "Ôn cụm từ đã đánh dấu (" + words.length + ")"));
-}
-
-function compose(root, story, path, previous, draft, done, isActive) {
-  const prompt = storyTask(story, path, "writing");
-  const section = element("section", undefined, "story-panel");
-  const label = element("label", "Email của bạn");
-  const answer = element("textarea");
-  Object.assign(answer, { lang: "en", rows: 7, maxLength: 12000, value: draft?.text ?? previous?.text ?? "" });
-  label.append(answer);
-  const tutor = element("div", undefined, "story-tutor");
-  const status = element("p", "", "practice-note");
-  status.setAttribute("role", "status");
-  const finish = element("button", "Lưu email và đọc kết truyện", "button primary");
-  section.append(element("h2", "Viết cho " + path.to), element("p", "Chủ đề · " + path.subject),
-    element("p", path.email, "story-task"), label, tutor, finish, status);
-  let conflict = false, submitting = false;
-  let saved = previous;
-  const review = attachReview(tutor, { mode: "writing", prompt, writing: () => answer.value,
-    initial: draft ?? previous, onReviewed: async result => {
-      if (!draft && saved?.text === answer.value) {
-        saved = { ...saved, ...result };
-        await saveAttempt(saved);
-      } else persist();
-    }, onBusy: busy => { finish.disabled = busy || !answer.value.trim(); } });
-  function persist() {
-    if (conflict) return;
-    try {
-      draft = writeWritingDraft(draft, { promptId: prompt.id, title: prompt.title, text: answer.value,
-        remaining: 600, phase: "writing", ...review.snapshot() });
-      status.textContent = "Đã lưu nháp.";
-    } catch (error) { conflict = true; status.textContent = error.message; }
-  }
-  answer.oninput = () => {
-    review.refresh();
-    finish.disabled = !answer.value.trim();
-    done.hidden = true;
-    persist();
-  };
-  finish.disabled = !answer.value.trim();
-  finish.onclick = async () => {
-    if (submitting || !answer.value.trim()) return;
-    submitting = true;
-    finish.disabled = answer.readOnly = true;
-    try {
-      const item = { id: conflict ? crypto.randomUUID() : draft?.id ?? (saved?.text === answer.value ? saved.id : crypto.randomUUID()),
-        mode: "writing", prompt, text: answer.value, savedAt: Date.now(), ...review.snapshot() };
-      await saveAttempt(item);
-      if (!conflict) removeWritingDraft(draft);
-      if (!isActive()) return;
-      saved = item;
-      draft = null;
-      conflict = false;
-      status.textContent = "Đã lưu email vào Bài đã lưu.";
-      done.hidden = false;
-      done.scrollIntoView({ block: "nearest" });
-    } catch { status.textContent = "Chưa lưu được email. Hãy thử lại."; }
-    finally { submitting = false; finish.disabled = answer.readOnly = false; }
-  };
-  root.append(section);
-  return review.dispose;
+  if (words.length) root.append(storyWords(words, "Cụm từ đã đánh dấu (" + words.length + ")", undefined, { markedOnly: true }));
 }
 
 export function initStories() {
@@ -119,6 +59,7 @@ export function initStories() {
   let visit = 0, cleanups = [];
   function leave() {
     visit++;
+    window.speechSynthesis?.cancel();
     for (const cleanup of cleanups) cleanup();
     cleanups = [];
   }
@@ -200,7 +141,7 @@ export function initStories() {
     reply.append(element("h2", "Hồi đáp của " + path.person.split(" · ")[0]), narration.line(path.turn, firstCue + 2));
     if (minutes === 5) reply.append(link("Dừng sau phần nói · về danh sách", "#stories"));
     response.append(reply);
-    cleanups.push(compose(response, story, path, previous, draft, done, active));
+    cleanups.push(composeEmail(response, storyTask(story, path, "writing"), path.to, previous, draft, done, active, "Lưu email và đọc kết truyện"));
     response.append(done);
     speak.append(next);
     reader.append(speak, response);
