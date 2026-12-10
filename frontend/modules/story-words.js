@@ -3,7 +3,7 @@ import { sameEnglishWords } from "./english-answer.js";
 import { recordWordMistake, resolveWordMistake } from "./notebook-data.js";
 import { canSpeak, speakEnglish } from "./speech.js";
 
-export function storyWords(words, title) {
+export function storyWords(words, title, beforeListen) {
   const section = element("details", undefined, "story-glossary");
   section.append(element("summary", title));
   for (const [term, meaning, example] of words) {
@@ -33,7 +33,7 @@ export function storyWords(words, title) {
     if (canSpeak()) {
       const listen = element("button", "Nghe cụm từ", "text-button");
       listen.type = "button";
-      listen.onclick = () => speakEnglish(term, 0.9, status);
+      listen.onclick = () => { beforeListen?.(); speakEnglish(term, 0.9, status); };
       actions.append(listen);
     }
     const quiz = element("button", "Tự điền lại", "text-button");

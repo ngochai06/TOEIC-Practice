@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".txt": "text/plain" };
-const binaryTypes = { ".jpg": "image/jpeg", ".woff2": "font/woff2" };
+const binaryTypes = { ".jpg": "image/jpeg", ".woff2": "font/woff2", ".m4a": "audio/mp4" };
 const assets = {};
 async function collect(dir) {
   for (const file of await readdir(path.join(root, "frontend", dir), { withFileTypes: true })) {

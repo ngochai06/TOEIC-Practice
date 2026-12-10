@@ -1,10 +1,12 @@
-import { stories, storyPromptId, storyTask } from "../data/travel-stories.js";
+import { storyPromptId, storyTask } from "../data/travel-stories.js";
+import { series, stories } from "../data/story-series.js";
 import { readAttempts, saveAttempt } from "../storage.js";
 import { element, read, save } from "./common.js";
 import { attachReview } from "./inline-coach.js";
 import { learning } from "./learning-client.js";
 import { storySpeaking } from "./story-speaking.js";
 import { storyWords } from "./story-words.js";
+import { storyNarration } from "./story-narration.js";
 import { readWritingDraft, removeWritingDraft, writeWritingDraft } from "./writing-drafts.js";
 
 function link(label, href, style = "study-link") {
@@ -13,35 +15,38 @@ function link(label, href, style = "study-link") {
   return a;
 }
 
-function line([english, vietnamese]) {
-  const pair = element("details", undefined, "story-line");
-  const summary = element("summary", english);
-  summary.lang = "en";
-  pair.append(summary, element("p", vietnamese));
-  return pair;
+function artwork(name) {
+  const image = element("img", undefined, "story-art");
+  image.src = "./assets/" + name + ".jpg";
+  image.alt = "";
+  image.decoding = "async";
+  return image;
 }
 
 function overview(root) {
-  const header = element("header", undefined, "story-cover");
-  const copy = element("div");
-  copy.append(element("p", "Truyện song ngữ · 3 tập"), element("h1", "Chuyến công tác đầu tiên"),
-    element("p", "Trong vali của Linh có một chiếc áo đầu bếp lạ. Còn chiếc USB cô cần cho cuộc họp thì đi đâu mất rồi?"));
-  const image = element("img");
-  image.src = "./assets/story-cover.jpg";
-  image.alt = "";
-  header.append(copy, image);
+  const header = element("header", undefined, "story-shelf-heading");
+  header.append(element("h1", "Truyện song ngữ"), element("p", "Chọn một tập để nghe, nhập vai và viết tiếp câu chuyện."));
   const budget = element("label", "Hôm nay bạn có bao nhiêu thời gian? ", "story-budget");
   const select = element("select");
   for (const [value, label] of [[5, "5 phút · đọc và nói"], [15, "15 phút · nói và viết email"], [30, "30 phút · thử cả hai lựa chọn"]]) select.add(new Option(label, value));
   select.value = read("story-minutes", 15);
   select.onchange = () => save("story-minutes", Number(select.value));
   budget.append(select);
-  const list = element("div", undefined, "story-episodes");
-  for (const [index, story] of stories.entries()) {
-    const a = link("", "#stories/" + story.id, "story-episode");
-    a.append(element("small", "Tập " + (index + 1) + " · " + story.place),
-      element("h2", story.title), element("span", story.english));
-    list.append(a);
+  const list = element("div", undefined, "story-shelf");
+  for (const book of series) {
+    const card = element("section", undefined, "story-book");
+    const intro = element("div", undefined, "story-blurb");
+    intro.append(element("small", book.genre + " · " + book.episodes.length + " tập"), element("h2", book.title), element("p", book.description));
+    const episodes = element("ol");
+    for (const [index, story] of book.episodes.entries()) {
+      const item = element("li");
+      const a = link("", "#stories/" + story.id, "story-episode");
+      a.append(element("small", "Tập " + (index + 1)), element("span", story.title));
+      item.append(a);
+      episodes.append(item);
+    }
+    card.append(artwork(book.art), intro, episodes);
+    list.append(card);
   }
   root.append(header, budget, list);
   const marked = new Set(read("story-words", []));
@@ -124,19 +129,23 @@ export function initStories() {
     const story = stories.find(item => item.id === id);
     root.replaceChildren(link(story ? "‹ Danh sách tập" : "‹ Kho bài", story ? "#stories" : "#library"));
     if (!story) { overview(root); return; }
-    const index = stories.indexOf(story);
+    const book = series.find(item => item.episodes.includes(story));
+    const index = book.episodes.indexOf(story);
     const path = story.paths.find(item => item.id === branch);
+    const narration = storyNarration(story);
+    cleanups.push(narration.dispose);
     const reader = element("article", undefined, "story-reader");
     const heading = element("header");
-    heading.append(element("small", "Tập " + (index + 1) + " · " + story.place), element("h1", story.title));
+    if (!path) heading.append(artwork(story.art ?? book.art));
+    heading.append(element("small", book.title + " · Tập " + (index + 1)), element("h1", story.title), element("p", story.place));
     const scene = element(path ? "details" : "section", undefined, "story-scene");
     if (path) scene.append(element("summary", "Đọc lại tình huống"));
-    scene.append(element("p", "Chạm vào câu tiếng Anh để xem nghĩa tiếng Việt.", "practice-note"), ...story.lines.map(line));
-    reader.append(heading, scene, storyWords(story.words, "4 cụm từ đáng học trong tập"));
+    scene.append(element("p", "Chạm vào câu để xem nghĩa. Bấm Nghe cạnh câu để nghe rồi nhắc lại.", "practice-note"), ...story.lines.map(narration.line));
+    reader.append(heading, narration.controls, scene, storyWords(story.words, "4 cụm từ đáng học trong tập", narration.stop));
     root.append(reader);
     if (!path) {
       const choices = element("section", undefined, "story-panel");
-      choices.append(element("h2", "Nếu là Linh, bạn sẽ làm gì?"));
+      choices.append(element("h2", "Nếu là " + (story.hero ?? "Linh") + ", bạn sẽ làm gì?"));
       for (const option of story.paths) choices.append(link(option.choice, "#stories/" + id + "/" + option.id, "story-choice"));
       reader.append(choices);
       return;
@@ -151,18 +160,19 @@ export function initStories() {
     const level = learning.profile?.level;
     const advanced = minutes === 30 || ["B1", "B2", "C1"].includes(level);
     const speak = element("section", undefined, "story-panel");
+    const firstCue = story.lines.length + 4 * story.paths.indexOf(path);
     speak.append(link("‹ Đổi cách xử lý", "#stories/" + id), element("h2", path.choice),
-      element("strong", path.person), line(path.opening), element("p", path.say, "story-task"));
+      element("strong", path.person), narration.line(path.opening, firstCue), element("p", path.say, "story-task"));
     const starter = element("details");
     starter.append(element("summary", "Gợi ý mở đầu"), element("p", path.starter));
     starter.open = ["A1", "A2"].includes(level);
     speak.append(starter);
-    if (advanced) speak.append(element("strong", "Câu hỏi tiếp nối"), line(path.follow));
-    cleanups.push(storySpeaking(speak, storyTask(story, path, "speaking", advanced), latest("speaking")));
+    if (advanced) speak.append(element("strong", "Câu hỏi tiếp nối"), narration.line(path.follow, firstCue + 1));
+    cleanups.push(storySpeaking(speak, storyTask(story, path, "speaking", advanced), latest("speaking"), narration));
     const next = element("button", "Xem hồi đáp của nhân vật", "button primary");
     const response = element("div", undefined, "story-response");
     const done = element("section", undefined, "story-panel story-ending");
-    done.append(element("h2", "Kết truyện"), line(path.ending));
+    done.append(element("h2", "Kết truyện"), narration.line(path.ending, firstCue + 3));
     const alternate = story.paths.find(p => p !== path);
     if (minutes === 30) {
       const other = attempts.find(a => a.mode === "writing" && a.prompt?.id === storyPromptId(story, alternate));
@@ -174,7 +184,8 @@ export function initStories() {
       }
       done.append(link("Thử cách còn lại · " + alternate.choice, "#stories/" + id + "/" + alternate.id, "story-choice"));
     }
-    done.append(stories[index + 1] ? link("Đọc tập tiếp · " + stories[index + 1].title, "#stories/" + stories[index + 1].id) : link("Trở về danh sách tập", "#stories"));
+    const nextEpisode = book.episodes[index + 1];
+    done.append(nextEpisode ? link("Đọc tập tiếp · " + nextEpisode.title, "#stories/" + nextEpisode.id) : link("Khám phá bộ truyện khác", "#stories"));
     done.hidden = !previous || Boolean(draft);
     const continued = Boolean(draft || previous || read("story-turn." + promptId, false));
     response.hidden = !continued;
@@ -186,7 +197,7 @@ export function initStories() {
       response.scrollIntoView({ block: "start" });
     };
     const reply = element("section", undefined, "story-panel");
-    reply.append(element("h2", "Hồi đáp của " + path.person.split(" · ")[0]), line(path.turn));
+    reply.append(element("h2", "Hồi đáp của " + path.person.split(" · ")[0]), narration.line(path.turn, firstCue + 2));
     if (minutes === 5) reply.append(link("Dừng sau phần nói · về danh sách", "#stories"));
     response.append(reply);
     cleanups.push(compose(response, story, path, previous, draft, done, active));

@@ -3,10 +3,11 @@ import { attachReview } from "./inline-coach.js";
 import { captureAudio, microphoneAvailable, releaseMicrophone } from "./microphone.js";
 import { saveAttempt } from "../storage.js";
 
-export function storySpeaking(panel, prompt, previous) {
+export function storySpeaking(panel, prompt, previous, narration) {
   const record = element("button", "Ghi âm · 45 giây", "button subtle");
   const player = element("audio");
   player.controls = true;
+  player.onplay = narration.stop;
   player.setAttribute("aria-label", "Nghe lại lời đáp");
   const status = element("p", "", "practice-note");
   status.setAttribute("role", "status");
@@ -41,6 +42,9 @@ export function storySpeaking(panel, prompt, previous) {
   record.onclick = async () => {
     if (device?.recording) { device.stop(); return; }
     record.disabled = true;
+    narration.lock(true);
+    player.pause();
+    window.speechSynthesis?.cancel();
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (closed) return;
@@ -66,6 +70,7 @@ export function storySpeaking(panel, prompt, previous) {
         tutor.querySelector("details").open = true;
       }
     } finally {
+      if (!closed) narration.lock(false);
       clearTimeout(timer);
       releaseMicrophone(stream);
       device = undefined;

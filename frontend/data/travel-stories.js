@@ -75,7 +75,7 @@ export function storyTask(story, path, mode, advanced = false) {
   const scene = story.lines.map(line => line[0]).join(" ");
   const title = story.title + " · " + path.choice;
   if (mode === "speaking") return { id: storyPromptId(story, path), title, text: scene,
-    question: path.person + " — " + path.opening[0], instruction: "Bạn là Linh. " + path.say + (advanced ? " " + path.follow[0] : "") };
-  return { id: storyPromptId(story, path), title, kind: "email", sender: "Linh", subject: path.subject,
+    question: path.person + " — " + path.opening[0], instruction: "Bạn là " + (story.hero ?? "Linh") + ". " + path.say + (advanced ? " " + path.follow[0] : "") };
+  return { id: storyPromptId(story, path), title, kind: "email", sender: story.hero ?? "Linh", subject: path.subject,
     message: "To: " + path.to + "\n" + scene + "\n" + path.turn[0], instruction: path.email };
 }
