@@ -22,6 +22,8 @@ export function savedToday(attempts, task, day, zone) {
 }
 
 export function practiceUrl(id, option = "start") {
+  const story = /^story-([a-z]+)-([a-z]+)$/.exec(id);
+  if (story) return "./study.html#stories/" + story[1] + "/" + story[2];
   return `./practice.html?prompt=${encodeURIComponent(id)}&${option}=1`;
 }
 
