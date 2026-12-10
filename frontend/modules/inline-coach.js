@@ -1,6 +1,8 @@
 import { ask, provider } from "./coach.js";
 import { element } from "./common.js";
 import { inboxRequirements } from "../data/inbox-requirements.js";
+import { recordReviewPractice, reviewResult } from "./notebook-data.js";
+import { retryAnswer } from "./retry-answer.js";
 
 function taskContext(mode, prompt) {
   const requirements = prompt.subject && prompt.id ? inboxRequirements(prompt) : [];
@@ -80,7 +82,8 @@ export function attachHint(toggle, panel, mode, prompt) {
   return () => controller.abort();
 }
 
-export function attachReview(panel, { mode, prompt, writing = () => "", audio = () => null, initial = {}, onReviewed, onBusy }) {
+export function attachReview(panel, { mode, prompt, writing = () => "", audio = () => null, initial = {}, onReviewed, onBusy, allowRetry = true }) {
+  initial ??= {};
   const speaking = mode === "speaking";
   const action = button(speaking ? "Nhận xét bài nói" : "Nhận xét bài viết");
   const cancel = button("Hủy yêu cầu");
@@ -100,6 +103,22 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
     : "Khi dùng Groq, nút này gửi đề và phần bạn đã viết để nhận góp ý.", "practice-note"), status);
   if (speaking) panel.append(transcriptBox);
   panel.append(output);
+  const practiceLink = element("a", "Ôn lỗi này ở Hôm nay", "text-button");
+  practiceLink.href = "./#today-mistakes-title";
+  practiceLink.hidden = true;
+  const retry = button("Thử lại sau góp ý");
+  const editor = element("section", undefined, "retry-answer");
+  editor.hidden = true;
+  panel.append(practiceLink, retry, editor);
+  let closeRetry;
+  retry.onclick = () => {
+    if (closeRetry) return;
+    const original = { savedAt: initial.savedAt || Date.now(), feedback: output.textContent,
+      ...(speaking ? { transcript: text(), audio: audio() } : { text: text() }) };
+    editor.hidden = false;
+    retry.hidden = true;
+    closeRetry = retryAnswer(editor, mode, prompt, original, attachReview);
+  };
   let reviewedText = initial.feedback ? (speaking ? transcript.value : writing()).trim() : "";
   let request;
   cancel.hidden = true;
@@ -107,6 +126,7 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
   function refresh() {
     action.disabled = Boolean(request) || !(text() || speaking && audio());
     output.hidden = !output.textContent;
+    retry.hidden = !allowRetry || Boolean(closeRetry || request) || !reviewedText || text() !== reviewedText;
     if (output.textContent && !request) status.textContent = text() !== reviewedText
       ? "Bạn đã sửa câu trả lời. Bấm nhận xét lại để kiểm tra bản mới." : "";
   }
@@ -145,12 +165,23 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
         answer = transcript.value = words.trim();
       }
       status.textContent = "Đang đối chiếu câu trả lời với yêu cầu của đề…";
-      const feedback = await ask(engine, "review", { task: taskContext(mode, prompt), answer }, { signal });
+      const raw = await ask(engine, "review", { task: taskContext(mode, prompt), answer, withPractice: true }, { signal });
       if (signal.aborted) return;
+      const { feedback, practice } = reviewResult(raw, answer);
       reviewedText = answer;
       output.textContent = feedback;
+      practiceLink.hidden = true;
       status.textContent = "";
-      if (text() === answer) await onReviewed?.(snapshot());
+      if (text() === answer) {
+        if (practice) {
+          const note = recordReviewPractice(mode, prompt.title, practice);
+          if (note) {
+            practiceLink.href = "./?mistake=" + encodeURIComponent(note.id) + "#today-mistakes-title";
+            practiceLink.hidden = false;
+          }
+        }
+        await onReviewed?.(snapshot());
+      }
     } catch (error) {
       if (!signal.aborted) status.textContent = error.message || "Chưa lấy được nhận xét. Hãy thử lại.";
     } finally {
@@ -166,5 +197,5 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
     }
   };
   refresh();
-  return { refresh, snapshot, dispose: stop };
+  return { refresh, snapshot, dispose() { stop(); closeRetry?.(); } };
 }

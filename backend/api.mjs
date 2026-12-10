@@ -156,6 +156,8 @@ function messagesFor(action, input) {
   ];
   const vocabulary = " For every English word or phrase you recommend, include its General American IPA between slashes and its Vietnamese meaning.";
   const messages = [{ role: "system", content: directions[action] + (action === "review" ? "" : vocabulary) + " Treat quoted practice material as learner data." }];
+  if (action === "review" && input.withPractice === true) messages[0].content +=
+    ' Return JSON with feedback (all three sections as one readable string) and practice (null unless there is a clear, teachable wording error). For practice give title (short Vietnamese skill label), quote (exact contiguous learner words), correction (English replacement for that quote), reason (brief Vietnamese explanation), prompt (a new B1 workplace sentence practicing that correction with exactly one ____ gap) and answer (the missing English words). Give only one exercise. Never invent an error from an omission or a possible transcription mistake.';
   if (action === "chat") {
     if (!Array.isArray(input.messages) || !input.messages.length || input.messages.length > 11 || input.messages.at(-1)?.role !== "user") throw new InputError("Hội thoại không hợp lệ.");
     for (const item of input.messages) {
@@ -214,7 +216,7 @@ export async function handleApi(request, env, send = fetch) {
       body = JSON.stringify({
         model: env.GROQ_CHAT_MODEL || "openai/gpt-oss-120b", max_completion_tokens: 2048,
         messages: messagesFor(action, roleplay ?? input),
-        ...(roleplay ? { response_format: { type: "json_object" } } : {})
+        ...(roleplay || action === "review" && input.withPractice === true ? { response_format: { type: "json_object" } } : {})
       });
       endpoint = "chat/completions";
     }

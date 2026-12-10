@@ -5,7 +5,8 @@ import { completedDailyTerms, dailyVocabulary } from "./daily-vocabulary.js";
 import { learning, learningRequest, refreshPlan } from "./learning-client.js";
 import { weeklyReview } from "./weekly-review.js";
 import { activeBudget, budgetPractice, budgetWords, selectBudget } from "./session-budget.js";
-import { notebookEntries, notebookSummary } from "./notebook-data.js";
+import { notebookEntries, notebookSummary, pendingPractice } from "./notebook-data.js";
+import { todayMistakes } from "./today-mistakes.js";
 import { nextActivity, practiceUrl, savedToday, scheduledTask } from "./today-session.js";
 import { latestWritingDraft } from "./writing-drafts.js";
 
@@ -13,6 +14,7 @@ let attempts = [];
 let editingEnding;
 let historyAvailable = true;
 let refreshId = 0;
+const renderMistakes = todayMistakes(byId("today-mistake-practice"), render);
 
 function step(label, detail, href, complete) {
   const row = element("li", undefined, complete ? "is-done" : "");
@@ -33,6 +35,7 @@ function render() {
   const done = completedDailyTerms(daily);
   const task = scheduledTask(daily);
   const mistakes = notebookSummary();
+  const queue = pendingPractice();
   const candidates = [...prompts.writing];
   try {
     const prefix = storageKey("writing-draft.");
@@ -45,7 +48,7 @@ function render() {
   const draftPrompt = draft && (prompts.writing.find(prompt => prompt.id === draft.promptId) ??
     { id: draft.promptId, title: draft.title || "Bản nháp Writing" });
   const practiced = savedToday(attempts, task, daily.date, learning.profile?.zone);
-  const action = nextActivity({ daily, done, task, practiced, draft, mistakes });
+  const action = nextActivity({ daily, done, task, practiced, draft, mistakes: { next: queue.find(e => !e.dueAt || e.dueAt <= Date.now()) } });
   const outstanding = daily.words.filter(word => !done.has(word.term)).length;
   const total = daily.words.length + (daily.earlier?.length ?? 0);
   const prompt = draftPrompt ?? task?.prompt;
@@ -59,6 +62,7 @@ function render() {
   switch (action.type) {
     case "draft": description = draft.phase === "review" ? "Bài viết đang chờ xem lại và lưu vào lịch sử." : "Mở lại đề để viết tiếp từ chỗ bạn đã dừng."; break;
     case "offline": description = "Chưa tải được lịch học theo ngày thi của bạn."; break;
+    case "mistakes": description = "Bạn đã xong bài hôm nay. Còn một lỗi đến lượt ôn lại."; break;
     case "words": description = `Còn ${outstanding} mục từ trong buổi hôm nay.` + (task && !practiced ? ` Sau đó, dùng các từ vừa ôn trong bài ${modeLabel}.` : ""); break;
     case "task": description = total ? `Đã ôn xong ${total} mục từ. Đến lượt ${task.label.toLocaleLowerCase("vi")}.` : `Hôm nay bạn có thể bắt đầu ngay với phần ${modeLabel}.`; break;
     default: description = "Bạn đã hoàn thành buổi học hôm nay.";
@@ -100,12 +104,14 @@ function render() {
   byId("today-steps").replaceChildren(...steps);
   byId("today-plan-link").href = learning.profile || learning.user ? "./study.html#account" : "./study.html#plan";
   byId("today-plan-link").textContent = learning.profile ? "Xem mục tiêu đến ngày thi" : "Chỉnh lịch học";
-  byId("today-error-title").textContent = mistakes.next?.title ?? (mistakes.resolved ? "Đã ôn hết lỗi đã ghi" : "Chưa có lỗi nào được ghi");
-  byId("today-error-meta").textContent = mistakes.next ? `${mistakes.next.source} · ${mistakes.pending} lỗi cần ôn` :
+  renderMistakes(queue);
+  byId("today-error-title").textContent = queue[0]?.title ?? (mistakes.resolved ? "Đã ôn hết lỗi đã ghi" : "Chưa có lỗi nào được ghi");
+  const due = queue.filter(entry => !entry.dueAt || entry.dueAt <= Date.now()).length;
+  byId("today-error-meta").textContent = queue.length ? (due ? due + " lỗi đến lượt ôn" : "Đã lên lịch ôn. Bạn cũng có thể luyện sớm.") :
     mistakes.resolved ? `${mistakes.resolved} lỗi đã sửa đúng.` : "Những câu làm sai sẽ xuất hiện ở đây để bạn thử lại.";
   const notebook = byId("today-notebook");
-  notebook.href = mistakes.next ? "./study.html#notebook/" + encodeURIComponent(mistakes.next.id) : "./study.html#notebook";
-  notebook.textContent = mistakes.next ? "Làm lại câu này" : "Mở sổ lỗi";
+  notebook.href = "./study.html#notebook";
+  notebook.textContent = "Mở sổ lỗi";
   const budget = activeBudget(daily);
   for (const button of document.querySelectorAll("[data-budget]")) {
     button.setAttribute("aria-pressed", String(budget?.minutes === Number(button.dataset.budget)));

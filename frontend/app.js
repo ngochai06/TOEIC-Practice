@@ -45,6 +45,7 @@ let previewUrl;
 let history = [];
 let historyFilter = "all";
 let historyRequest = 0;
+let historyNeedsRender = false;
 let draft = null;
 let draftProblem = false;
 let releaseHint, reviewer;
@@ -459,7 +460,10 @@ function okToDiscard() {
   return !hasUnsavedAttempt() || window.confirm("Bạn muốn bỏ bài chưa lưu này?");
 }
 
+const historyReviews = new Set();
 function clearHistoryPlayers() {
+  for (const review of historyReviews) review.dispose();
+  historyReviews.clear();
   for (const player of speakers.keys()) player.pause();
   for (const url of speakers.values()) URL.revokeObjectURL(url);
   speakers.clear();
@@ -468,7 +472,10 @@ function clearHistoryPlayers() {
 function makeHistoryItem(attempt) {
   const panel = node("details", undefined, "card history-item");
   panel.append(node("summary", modeLabels[attempt.mode] + " · " + attempt.prompt.title));
-  const amount = attempt.mode === "speaking" ? attempt.duration + " giây ghi âm" : wordCount(attempt.text) + " từ";
+  panel.addEventListener("toggle", () => {
+    if (panel.isConnected && !panel.open && historyNeedsRender && !$("#history-list").querySelector(".history-item[open]")) renderHistory();
+  });
+  const amount = attempt.mode === "speaking" ? (attempt.duration ? attempt.duration + " giây ghi âm" : "Bản chép lời") : wordCount(attempt.text) + " từ";
   panel.append(node("p", dateFormat.format(new Date(attempt.savedAt)) + " · " + amount, "history-meta"));
 
   if (attempt.mode === "speaking" && attempt.audio instanceof Blob && attempt.audio.size) {
@@ -510,21 +517,23 @@ function makeHistoryItem(attempt) {
   panel.addEventListener("toggle", function addComparison() {
     if (!panel.open) return;
     panel.removeEventListener("toggle", addComparison);
-    attachReview(review, {
+    historyReviews.add(attachReview(review, {
       mode: attempt.mode, prompt: attempt.prompt, writing: () => attempt.text, audio: () => attempt.audio,
       initial: attempt, async onReviewed(result) {
         await saveAttempt({ ...attempt, ...result });
         Object.assign(attempt, result);
       }
-    });
+    }));
     const index = history.findIndex(item => item.id === attempt.id);
     const previous = history.slice(index + 1).filter(item => sameExercise(attempt, item));
+    if (attempt.retryOriginal) previous.unshift(attempt.retryOriginal);
     if (previous.length) panel.append(comparisonPanel(attempt, previous, time => dateFormat.format(new Date(time)), speakers));
   });
   return panel;
 }
 
 function renderHistory() {
+  historyNeedsRender = false;
   clearHistoryPlayers();
   const items = history.filter(attempt => historyFilter === "all" || attempt.mode === historyFilter);
   const children = items.length
@@ -547,7 +556,10 @@ async function refreshHistory() {
     $("#history-message").textContent = "";
     $("#history-count").textContent = history.length;
     $("#history-count").hidden = !history.length;
-    if (changed && !$("#history-view").hidden) renderHistory();
+    if (changed && !$("#history-view").hidden) {
+      if ($("#history-list").querySelector(".history-item[open]")) historyNeedsRender = true;
+      else renderHistory();
+    }
   } catch {
     if (currentRequest !== historyRequest) return;
     $("#history-message").textContent = "Không mở được lịch sử. Hãy kiểm tra quyền lưu trữ của trình duyệt rồi mở lại mục này.";
@@ -619,7 +631,7 @@ window.addEventListener("pagehide", () => {
 window.addEventListener("pageshow", event => {
   approvedNavigation = false;
   if (!event.persisted) return;
-  if (!$("#history-view").hidden) { refreshHistory(); return; }
+  if (!$("#history-view").hidden) { renderHistory(); refreshHistory(); return; }
   if (mode === "writing" && !draftProblem) {
     const resume = phase === "writing" || phase === "review";
     resetAttempt();

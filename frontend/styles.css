@@ -199,6 +199,13 @@ progress::-moz-progress-bar { background: var(--warm); }
 .today-mistakes {align-self:start;background:#f0ecdf;border-radius:.875rem;padding:clamp(1.1rem,2.4vw,1.65rem)}
 .today-mistakes p {margin:.36rem 0 .7rem;color:var(--muted);overflow-wrap:anywhere}
 .today-mistakes a,.today-tools a,.library-links a {color:var(--accent-dark);font-weight:650;text-underline-offset:.18em}
+#today-mistake-practice, #today-mistake-practice form, .retry-answer { display:grid; gap:.75rem; min-width:0; }
+#today-mistake-practice { margin-block:.85rem; }
+#today-mistake-practice select, #today-mistake-practice input, .retry-answer textarea, .retry-answer audio { width:100%; min-width:0; max-width:100%; }
+#today-mistake-practice .button, .retry-answer > .button { justify-self:start; }
+#today-mistake-practice .practice-note:empty {display:none}
+.retry-answer { border-top:1px solid var(--line); padding-top:1rem; margin-top:.85rem; }
+.retry-answer h3 { margin:0; }
 .today-tools,.library-links {display:flex;align-items:center;flex-wrap:wrap;gap:.3rem 1.5rem}
 .today-tools {border-top:1px solid var(--line);padding-top:.5rem}
 .today-tools a,.library-links a {display:inline-flex;align-items:center;min-height:2.75rem}

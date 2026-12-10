@@ -30,6 +30,38 @@ export function recordWordMistake(type, word, context) {
   storeEntry(vocabularyEntry(type, word, context));
 }
 
+export function reviewResult(raw, answer) {
+  const content = raw.trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi, "");
+  let data;
+  try { data = JSON.parse(content); } catch {
+    if (!content.startsWith("{")) return { feedback: raw };
+  }
+  if (typeof data?.feedback !== "string" || !data.feedback.trim()) throw new Error("Gia sư trả về nhận xét chưa đầy đủ. Hãy thử lại.");
+  const p = data.practice;
+  const valid = p && ["title", "quote", "correction", "reason", "prompt", "answer"].every(k => typeof p[k] === "string" && p[k].trim() && p[k].length <= 800)
+    && answer.includes(p.quote) && p.quote.trim() !== p.correction.trim() && p.prompt.split("____").length === 2 && englishWords(p.answer).length;
+  return { feedback: data.feedback.trim(), practice: valid ? p : null };
+}
+
+export function recordReviewPractice(mode, context, p, now = new Date()) {
+  const source = mode === "speaking" ? "Speaking" : "Writing";
+  const existing = savedEntries().find(e => e.coach && e.source === source && e.question === p.quote && e.expected === p.correction);
+  if (existing && !existing.resolved) return existing;
+  const due = new Date(now);
+  due.setDate(due.getDate() + 2);
+  due.setHours(0, 0, 0, 0);
+  const entry = { id: existing?.id ?? "coach:" + crypto.randomUUID(), coach: true, source, context, title: p.title,
+    question: p.quote, expected: p.correction, explanation: p.reason, lang: "en", resolved: false,
+    dueAt: due.getTime(), practice: { prompt: p.prompt, answer: p.answer } };
+  return storeEntry(entry) ? entry : null;
+}
+
+export function pendingPractice(now = Date.now()) {
+  return notebookEntries().filter(e => !e.resolved).sort((a, b) =>
+    Number((a.dueAt || 0) > now) - Number((b.dueAt || 0) > now) ||
+    Number(Boolean(b.coach)) - Number(Boolean(a.coach)) || (a.dueAt || 0) - (b.dueAt || 0));
+}
+
 export function notebookEntries() {
   const entries = savedEntries();
   // Earlier versions kept a flag per cloze term, without the learner's answer.

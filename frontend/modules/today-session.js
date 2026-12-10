@@ -41,6 +41,6 @@ export function nextActivity({ daily, task, done, practiced, draft, mistakes }) 
     return { type: "words", label: started ? `Học tiếp ${outstanding.length} từ` : `Học ${outstanding.length} từ hôm nay`, href: "./study.html#words/today" };
   }
   if (task && !practiced) return { type: "task", label: task.mode === "writing" ? "Bắt đầu viết" : "Mở bài Speaking", href: practiceUrl(task.prompt.id) };
-  if (mistakes.next) return { type: "mistakes", label: "Ôn lại lỗi vừa học", href: "./study.html#notebook/" + encodeURIComponent(mistakes.next.id) };
+  if (mistakes.next) return { type: "mistakes", label: "Ôn lại lỗi của mình", href: "#today-mistakes-title" };
   return { type: "complete", label: "Xem bài đã lưu", href: "./practice.html?view=history" };
 }

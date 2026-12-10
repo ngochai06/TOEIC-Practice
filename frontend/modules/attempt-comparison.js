@@ -92,6 +92,11 @@ export function comparisonPanel(attempt, previous, formatDate, players) {
     const columns = [older, attempt].map((item, index) => {
       const column = element("section");
       column.append(element("h4", index ? "Lần sau" : "Lần trước"), element("p", formatDate(item.savedAt), "history-meta"));
+      if (item.feedback) {
+        const feedback = element("details");
+        feedback.append(element("summary", "Góp ý của lượt này"), element("div", item.feedback, "coach-copy"));
+        column.append(feedback);
+      }
       grid.append(column);
       return column;
     });
@@ -103,8 +108,13 @@ export function comparisonPanel(attempt, previous, formatDate, players) {
       return;
     }
     for (const [index, item] of [older, attempt].entries()) {
+      if (item.transcript) {
+        const transcript = element("p", item.transcript, "saved-writing");
+        transcript.lang = "en";
+        columns[index].append(transcript);
+      }
       if (!(item.audio instanceof Blob) || !item.audio.size) {
-        columns[index].append(element("p", "Bản ghi âm này không có dữ liệu."));
+        if (!item.transcript) columns[index].append(element("p", "Bản ghi âm này không có dữ liệu."));
         continue;
       }
       const player = element("audio");

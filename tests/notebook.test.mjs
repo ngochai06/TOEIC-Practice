@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { clozeExercises } from "../frontend/data/cloze.js";
 import { read, save, setStorageUser } from "../frontend/modules/common.js";
+import { pendingPractice, recordReviewPractice, reviewResult } from "../frontend/modules/notebook-data.js";
 import { addWritingCorrection, captureWritingMistakes, matchesNotebookAnswer, notebookEntries, notebookPractice,
   notebookSummary, recordWordMistake, resolveNotebookEntry } from "../frontend/modules/notebook-data.js";
 
@@ -41,6 +42,31 @@ test("notebook preserves the real cloze attempt, imports legacy flags, and reope
   assert.equal(notebookSummary().pending, 1);
   setStorageUser("another-learner");
   assert.equal(notebookEntries().length, 0);
+});
+
+test("feedback creates a grounded, account-scoped exercise that stays scheduled across repeat reviews", t => {
+  notebookStorage(t);
+  const answer = "Please confirmation the date.";
+  const p = { title: "Động từ sau please", quote: "Please confirmation", correction: "Please confirm",
+    reason: "Dùng động từ.", prompt: "Please ____ the order today.", answer: "confirm" };
+  const parse = (practice, original = answer) => reviewResult(JSON.stringify({ feedback: "Review", practice }), original);
+  assert.equal(parse(p, "Thank you.").practice, null);
+  assert.equal(parse({ ...p, prompt: "No gap" }).practice, null);
+  assert.equal(parse(null).practice, null);
+  assert.deepEqual(reviewResult("Plain review", answer), { feedback: "Plain review" });
+  const now = new Date(2026, 11, 10, 18);
+  for (const mode of ["speaking", "writing"]) {
+    const entry = recordReviewPractice(mode, "Meeting", parse(p).practice, now);
+    assert.equal(entry.dueAt, new Date(2026, 11, 12).getTime());
+    assert.equal(recordReviewPractice(mode, "Meeting", p).id, entry.id);
+  }
+  const [first, second] = pendingPractice();
+  assert.equal(pendingPractice().length, 2);
+  assert.equal(notebookPractice(first).answer, "confirm");
+  resolveNotebookEntry(first);
+  assert.deepEqual(pendingPractice().map(e => e.id), [second.id]);
+  setStorageUser("another");
+  assert.equal(pendingPractice().length, 0);
 });
 
 test("a saved writing error keeps the learner's sentence and tests the form in a new context", t => {
