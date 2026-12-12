@@ -36,6 +36,11 @@ const words = initWordList(filters => {
 }, engineStatus);
 panels.words = words;
 const layout = document.querySelector(".study-layout");
+// Keep the current lesson hash when skipping navigation.
+document.querySelector(".skip-link").onclick = event => {
+  event.preventDefault();
+  document.getElementById("main-content").focus();
+};
 const mobileSelect = document.getElementById("study-mobile-select");
 const links = new Map();
 for (const group of layout.querySelectorAll(".study-nav-group")) {

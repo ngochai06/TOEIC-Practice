@@ -18,7 +18,7 @@ const renderMistakes = todayMistakes(byId("today-mistake-practice"), render);
 
 function step(label, detail, href, complete) {
   const row = element("li", undefined, complete ? "is-done" : "");
-  const dot = element("span", complete ? "✓" : "", "step-dot");
+  const dot = element("span", undefined, "step-dot");
   dot.setAttribute("aria-hidden", "true");
   const body = element("div", undefined, "step-body");
   const link = element("a", label);
@@ -26,6 +26,7 @@ function step(label, detail, href, complete) {
   const heading = element("strong");
   heading.append(link);
   body.append(heading, element("small", detail));
+  if (complete) body.append(element("span", "Đã hoàn thành", "sr-only"));
   row.append(dot, body);
   return row;
 }
@@ -64,14 +65,15 @@ function render() {
     case "draft": description = draft.phase === "review" ? "Bài viết đang chờ xem lại và lưu vào lịch sử." : "Mở lại đề để viết tiếp từ chỗ bạn đã dừng."; break;
     case "offline": description = "Chưa tải được lịch học theo ngày thi của bạn."; break;
     case "mistakes": description = "Bạn đã xong bài hôm nay. Còn một lỗi đến lượt ôn lại."; break;
-    case "words": description = `Còn ${outstanding} mục từ trong buổi hôm nay.` + (task && !practiced ? ` Sau đó, dùng các từ vừa ôn trong bài ${modeLabel}.` : ""); break;
+    case "words": description = `Còn ${outstanding} từ cần ôn.` + (task && !practiced ? ` Sau đó, áp dụng vào bài ${modeLabel}.` : ""); break;
     case "task": description = total ? `Đã ôn xong ${total} mục từ. Đến lượt ${task.label.toLocaleLowerCase("vi")}.` : `Hôm nay bạn có thể bắt đầu ngay với phần ${modeLabel}.`; break;
     default: description = "Bạn đã hoàn thành buổi học hôm nay.";
   }
   byId("today-description").textContent = description;
   const primary = byId("today-action");
   primary.href = action.href;
-  primary.textContent = action.label;
+  const actionLabel = byId("today-action-label");
+  actionLabel.textContent = action.label;
   const skip = byId("today-skip");
   skip.hidden = true;
   if (action.type === "words" && task && !practiced) {
@@ -104,7 +106,7 @@ function render() {
   }
   byId("today-steps").replaceChildren(...steps);
   byId("today-plan-link").href = learning.profile || learning.user ? "./study.html#account" : "./study.html#plan";
-  byId("today-plan-link").textContent = learning.profile ? "Xem mục tiêu đến ngày thi" : "Chỉnh lịch học";
+  byId("today-plan-label").textContent = learning.profile ? "Xem mục tiêu đến ngày thi" : "Chỉnh lịch học";
   renderMistakes(queue);
   byId("today-error-title").textContent = queue[0]?.title ?? (mistakes.resolved ? "Đã ôn hết lỗi đã ghi" : "Chưa có lỗi nào được ghi");
   const due = queue.filter(entry => !entry.dueAt || entry.dueAt <= Date.now()).length;
@@ -130,26 +132,32 @@ function render() {
       skip.hidden = true;
       if (remaining || task && !practiced) {
         primary.href = remaining ? vocabUrl : practice;
-        primary.textContent = remaining ? "Ôn " + remaining + " cụm từ" : "Bắt đầu " + modeLabel;
+        actionLabel.textContent = remaining ? "Ôn " + remaining + " cụm từ" : "Bắt đầu " + modeLabel;
         byId("today-description").textContent = remaining ? "Ôn các từ cần nhớ trước, rồi dùng một cụm trong bài " + modeLabel + "." : "Đến lượt dùng từ vừa ôn trong bài " + modeLabel + ".";
       } else {
         primary.href = "./practice.html?view=history";
-        primary.textContent = "Xem bài đã lưu";
+        actionLabel.textContent = "Xem bài đã lưu";
         byId("today-description").textContent = "Bạn đã hoàn thành buổi " + budget.minutes + " phút.";
       }
     }
   }
   const week = weeklyReview(attempts, notebookEntries(), Date.now(), learning.profile?.zone);
-  const prior = week.previousWriting || week.previousSpeaking ? ` · Tuần trước: ${week.previousWriting} bài viết, ${week.previousSpeaking} bài nói trên máy này` : "";
-  const active = week.activeDays ? ` · ${week.activeDays} ngày lưu bài hoặc cập nhật sổ lỗi` : "";
-  byId("weekly-count").textContent = `${week.writing} bài viết · ${week.speaking} bài nói trên máy này · ${week.resolved} lỗi đã sửa${active}${prior}`;
+  const details = [];
+  if (week.speaking) details.push("Chỉ tính bài nói lưu trên máy này.");
+  if (week.activeDays) details.push(week.activeDays + " ngày lưu bài hoặc cập nhật sổ lỗi");
+  if (week.previousWriting || week.previousSpeaking) details.push("Tuần trước có " + week.previousWriting + " bài viết và " + week.previousSpeaking + " bài nói trên máy này.");
+  byId("weekly-count").hidden = historyStatus !== "ready" && !attempts.length;
+  byId("weekly-writing").textContent = week.writing;
+  byId("weekly-speaking").textContent = week.speaking;
+  byId("weekly-resolved").textContent = week.resolved;
+  byId("weekly-detail").textContent = details.join(" · ");
   const item = week.next?.note;
   byId("weekly-original").hidden = !item;
   byId("weekly-original").textContent = item?.question || "";
   byId("weekly-reason").textContent = item ? (week.next.count > 1 ? "Bạn đã gặp lỗi này " + week.next.count + " lần trong 7 ngày qua. " : "Còn một lỗi cần luyện lại. ") + item.title :
     week.writing || week.speaking ? "Mở lịch sử để đối chiếu những lần làm cùng đề." : "Lưu bài đầu tiên để bắt đầu theo dõi tiến bộ.";
   if (historyStatus !== "ready" && !attempts.length) {
-    byId("weekly-count").textContent = historyStatus === "loading" ? "Đang đọc bài đã lưu…" : "Chưa có số liệu từ lịch sử trên trình duyệt.";
+    byId("weekly-detail").textContent = historyStatus === "loading" ? "Đang đọc bài đã lưu…" : "Chưa có số liệu từ lịch sử trên trình duyệt.";
     if (!item) byId("weekly-reason").textContent = "";
   }
   const weeklyAction = byId("weekly-action");
@@ -177,6 +185,8 @@ function render() {
     byId("weekly-original").hidden = false;
     byId("weekly-original").textContent = editingEnding.ending;
   }
+  const historyLink = byId("weekly-history");
+  historyLink.hidden = weeklyAction.href === historyLink.href;
   byId("today-history-status").hidden = historyStatus !== "error";
   byId("today-history-retry").hidden = historyStatus !== "error";
 }

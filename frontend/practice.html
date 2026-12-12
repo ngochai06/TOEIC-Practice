@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Luyện TOEIC Speaking và Writing có canh giờ, ghi âm và xem lại bài làm.">
-  <meta name="theme-color" content="#135b54">
+  <meta name="theme-color" content="#5546df">
   <title>Phòng luyện · TOEIC Practice Room</title>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./comparison.css">
   <link rel="stylesheet" href="./study.css"><script type="module" src="./modules/start.js"></script>
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Đến nội dung chính</a>
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="./" aria-label="TOEIC Practice Room">
@@ -18,29 +19,32 @@
         <span>Practice Room<span class="brand-subtitle">TOEIC SPEAKING &amp; WRITING</span></span>
       </a>
       <nav class="main-navigation" aria-label="Điều hướng chính">
-        <a href="./">Hôm nay</a><a href="./study.html#library" id="study-nav" aria-current="true">Kho bài</a><a href="./study.html#notebook">Sổ lỗi</a><a href="https://vi-nho-production.up.railway.app/">Ví Nhỏ</a>
-      </nav>
-      <div class="account-navigation"><a class="button subtle" id="account-link" href="./study.html#account">Tài khoản</a></div>
+      <a href="./"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#home"/></svg>Hôm nay</a>
+      <a href="./study.html#library" id="study-nav" aria-current="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#book"/></svg>Kho bài</a>
+      <a href="./study.html#notebook"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#notebook"/></svg>Sổ lỗi</a>
+      <a href="https://vi-nho-production.up.railway.app/"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#wallet"/></svg>Ví Nhỏ</a>
+    </nav>
+      <div class="account-navigation"><a class="button subtle" id="account-link" href="./study.html#account"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#user"/></svg>Tài khoản</a></div>
     </div>
   </header>
-  <main class="container">
+  <main tabindex="-1" id="main-content" class="container">
     <section id="practice-view" aria-labelledby="practice-heading">
       <div class="intro page-banner">
         <div><h1 id="practice-heading" tabindex="-1">Phòng luyện TOEIC</h1>
         <p>Chọn Speaking hoặc Writing để làm bài có bấm giờ.</p>
         <div class="actions">
-          <button type="button" class="button subtle" id="open-history">Bài đã lưu <span id="history-count" class="count" hidden></span></button>
+          <button type="button" class="button subtle" id="open-history"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#save"/></svg>Bài đã lưu <span id="history-count" class="count" hidden></span></button>
           <a class="text-button" href="./study.html#mini">Mở đề mini</a>
         </div></div>
       </div>
 
       <div class="skill-picker" role="group" aria-label="Kỹ năng luyện tập">
         <button type="button" class="skill" data-mode="speaking" aria-pressed="true">
-          <span class="skill-glyph" aria-hidden="true">S</span>
+          <span class="skill-glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#mic"/></svg></span>
           <span><strong>Speaking</strong><small>Đọc, mô tả ảnh, trả lời câu hỏi và nêu ý kiến</small></span>
         </button>
         <button type="button" class="skill" data-mode="writing" aria-pressed="false">
-          <span class="skill-glyph" aria-hidden="true">W</span>
+          <span class="skill-glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#pen"/></svg></span>
           <span><strong>Writing</strong><small>Viết theo ảnh, phản hồi email và viết bài luận</small></span>
         </button>
       </div>
@@ -86,7 +90,7 @@
         </article>
 
         <aside class="timer-card" aria-labelledby="timer-heading">
-          <p class="overline" id="timer-heading">Đồng hồ luyện tập</p>
+          <p class="overline" id="timer-heading"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#clock"/></svg>Đồng hồ luyện tập</p>
           <p id="phase-label" class="phase" role="status"></p>
           <p id="timer" class="timer" role="timer" aria-label="Thời gian còn lại">00:45</p>
           <progress id="timer-progress" value="45" max="45" aria-label="Tiến độ thời gian"></progress>
