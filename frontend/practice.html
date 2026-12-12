@@ -37,11 +37,11 @@
       <div class="skill-picker" role="group" aria-label="Kỹ năng luyện tập">
         <button type="button" class="skill" data-mode="speaking" aria-pressed="true">
           <span class="skill-glyph" aria-hidden="true">S</span>
-          <span><strong>Speaking</strong><small>Nêu ý kiến, trả lời câu hỏi và đọc thành tiếng</small></span>
+          <span><strong>Speaking</strong><small>Đọc, mô tả ảnh, trả lời câu hỏi và nêu ý kiến</small></span>
         </button>
         <button type="button" class="skill" data-mode="writing" aria-pressed="false">
           <span class="skill-glyph" aria-hidden="true">W</span>
-          <span><strong>Writing</strong><small>Phản hồi email và viết bài luận</small></span>
+          <span><strong>Writing</strong><small>Viết theo ảnh, phản hồi email và viết bài luận</small></span>
         </button>
       </div>
 
@@ -64,12 +64,19 @@
           <section id="hint-panel" class="coach-panel" aria-label="Gợi ý cho đề này" hidden></section>
           <div id="speaking-area" class="response-box">
             <p id="speaking-note">Bật mic khi bắt đầu. Bạn có thể nghe lại bản ghi trước khi lưu bài.</p>
+            <label id="preparation-choice">Thời gian chuẩn bị
+              <select id="preparation-mode"><option value="timed">Theo đồng hồ</option><option value="flexible">Tự chọn lúc bắt đầu nói</option></select>
+            </label>
             <audio id="recording-preview" controls preload="metadata" aria-label="Nghe thử bản ghi âm" hidden></audio>
             <div id="speaking-pronunciation" class="pronunciation"></div>
           </div>
           <div id="writing-area" class="response-box" hidden>
             <label for="writing-response">Bài viết của bạn</label>
             <textarea id="writing-response" lang="en" placeholder="Bắt đầu làm bài để viết câu trả lời…" maxlength="12000" disabled></textarea>
+            <details id="essay-guide" class="translation-hint" hidden>
+              <summary>Viết theo từng đoạn</summary>
+              <p class="practice-note">Các đoạn bạn viết ở đây tự cập nhật bài viết phía trên.</p>
+            </details>
             <button id="revise-writing" class="button subtle" type="button" hidden>Chỉnh sửa bài viết</button>
             <p id="word-count" class="word-count">0 từ</p>
             <p id="writing-draft-status" class="practice-note"></p>
@@ -106,6 +113,7 @@
         <button type="button" data-filter="speaking" aria-pressed="false">Speaking</button>
         <button type="button" data-filter="writing" aria-pressed="false">Writing</button>
       </div>
+      <button type="button" class="button subtle" id="erase-recordings" hidden>Xóa mọi bản ghi âm trên máy này</button>
       <p id="history-message" class="history-message" role="status"></p>
       <div id="history-list" class="history-list"></div>
     </section>

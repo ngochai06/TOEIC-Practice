@@ -4,13 +4,15 @@ import { dailyVocabulary } from "./modules/daily-vocabulary.js";
 import { practiceFormats, promptKind, prompts } from "./prompts.js";
 import { skillDecks, vocabulary } from "./data/vocabulary.js";
 import { suggestedVocabulary } from "./modules/daily-vocabulary.js";
-import { readAttempts, saveAttempt } from "./storage.js";
+import { deleteRecordings, readAttempts, saveAttempt } from "./storage.js";
 import { formatClock, remainingSeconds } from "./modules/clock.js";
 import { initPronunciation } from "./modules/pronunciation.js";
 import { showVocabularyNotes } from "./modules/vocabulary-notes.js";
 import { readWritingDraft, removeWritingDraft, writeWritingDraft } from "./modules/writing-drafts.js";
 import { comparisonPanel, sameExercise } from "./modules/attempt-comparison.js";
 import { captureWritingMistakes } from "./modules/notebook-data.js";
+import { essayGuide } from "./modules/essay-guide.js";
+import { captureAudio, microphoneAvailable } from "./modules/microphone.js";
 
 const incoming = new URLSearchParams(location.search);
 const budget = incoming.has("session") ? activeBudget(dailyVocabulary()) : null;
@@ -24,7 +26,9 @@ const select = $("#prompt-select");
 const taskSelect = $("#task-select");
 const randomPrompt = $("#random-prompt");
 const writing = $("#writing-response");
+const guide = essayGuide(writing);
 const draftStatus = $("#writing-draft-status");
+const preparationMode = $("#preparation-mode");
 const preview = $("#recording-preview");
 const pronunciation = initPronunciation($("#speaking-pronunciation"), preview);
 const speakers = new Map();
@@ -73,9 +77,15 @@ function node(tag, text, className) {
 
 function fillPrompt(container, prompt) {
   container.replaceChildren();
+  if (prompt.photo) {
+    const photo = node("img", undefined, "mini-photo");
+    Object.assign(photo, { src: prompt.photo.src, alt: prompt.photo.alt, width: 960, height: 640 });
+    container.append(photo);
+  }
+  if (prompt.text) container.append(node("p", prompt.text, "saved-writing"));
   if (prompt.question) {
     container.append(node("p", prompt.question, "prompt-question"));
-  } else {
+  } else if (prompt.subject) {
     const mail = node("div", undefined, "mail");
     mail.append(node("strong", prompt.subject), node("p", "From: " + prompt.sender), node("p", prompt.message));
     container.append(mail);
@@ -122,7 +132,7 @@ function renderPrompt() {
   pronunciation.setReference(mode === "speaking" && kind === "aloud" ? selectedPrompt.question : "");
   const format = practiceFormats[mode][kind];
   const guideLink = $("#practice-guide-link");
-  guideLink.hidden = kind === "essay";
+  guideLink.hidden = mode === "writing" && kind !== "email";
   guideLink.href = mode === "speaking" ? `./study.html#guide-speaking/${kind}` : `./study.html#guide-email/${selectedPrompt.id}`;
   $("#task-name").textContent = modeLabels[mode] + " · " + format.label;
   $("#prompt-title").textContent = selectedPrompt.title;
@@ -131,7 +141,7 @@ function renderPrompt() {
   const cue = $("#budget-instruction");
   cue.hidden = !session;
   if (session) {
-    const task = mode === "writing" && session.minutes === 5 ? "Viết một lời đáp ngắn gồm 1–2 câu." : "Hoàn thành bài luyện dưới đây.";
+    const task = mode === "writing" && session.minutes === 5 ? "Viết 1–2 câu đáp ứng yêu cầu chính." : "Hoàn thành bài luyện dưới đây.";
     cue.textContent = task + (session.terms.length ? " Thử dùng một trong các cụm: " + session.terms.slice(0, 3).join(", ") + "." : "");
   }
   const targetWord = incoming.get("prompt") === selectedPrompt.id && vocabulary.find(word =>
@@ -193,12 +203,15 @@ function updateControls() {
   for (const button of modeButtons) button.disabled = phase !== "idle";
   if (reviewing && phase === "review") $("#main-action").disabled = true;
   writing.disabled = phase !== "writing" && !(phase === "review" && revising);
+  guide.display(mode === "writing" && promptKind(mode, selectedPrompt) === "essay", !writing.disabled);
   $("#revise-writing").hidden = mode !== "writing" || phase !== "review" || revising;
   $("#answer-review").hidden = !["writing", "review", "saving"].includes(phase);
   reviewer?.refresh();
   const model = $("#prompt-model");
   model.hidden = !model.childElementCount || !["review", "saving"].includes(phase);
   if (mode === "speaking") {
+    $("#preparation-choice").hidden = phase !== "idle" || Boolean(budgetForPrompt());
+    if (phase === "preparation" && !deadline) $("#timer-hint").textContent = "Chọn Bắt đầu nói ngay khi bạn đã sẵn sàng.";
     $("#speaking-note").textContent = phase === "review" || phase === "saving"
       ? "Nghe lại bản ghi bên dưới trước khi lưu."
       : "Micro chỉ ghi âm trong phần trả lời.";
@@ -207,6 +220,7 @@ function updateControls() {
 
 function showClock(seconds, duration) {
   secondsLeft = seconds;
+  $("#timer-progress").hidden = false;
   $("#timer").textContent = formatClock(seconds);
   $("#timer-progress").max = duration;
   $("#timer-progress").value = seconds;
@@ -265,7 +279,7 @@ function resetAttempt() {
   stopClock();
   const previousRecorder = recorder;
   recorder = undefined;
-  if (previousRecorder && previousRecorder.state !== "inactive") previousRecorder.stop();
+  previousRecorder?.stop();
   releaseMicrophone();
   removePreview();
   pronunciation.reset();
@@ -275,6 +289,7 @@ function resetAttempt() {
   draftProblem = false;
   draftStatus.textContent = "";
   writing.value = "";
+  guide.restore();
   resetReview();
   updateWordCount();
   phase = "idle";
@@ -288,6 +303,7 @@ function loadDraft() {
   draft = mode === "writing" ? readWritingDraft(selectedPrompt.id) : null;
   if (!draft) return;
   writing.value = draft.text;
+  guide.restore(draft.sections);
   resetReview(draft);
   updateWordCount();
   showClock(Math.min(draft.remaining, phaseDuration("writing")), phaseDuration("writing"));
@@ -299,8 +315,9 @@ function persistDraft() {
   if (mode !== "writing" || !["writing", "review"].includes(phase)) return true;
   const remaining = deadline ? remainingSeconds(deadline) : secondsLeft;
   try {
+    const { feedback, reviewDetails } = reviewer.snapshot();
     draft = writeWritingDraft(draft, { promptId: selectedPrompt.id, title: selectedPrompt.title,
-      text: writing.value, remaining, phase, feedback: reviewer.snapshot().feedback });
+      text: writing.value, remaining, phase, feedback, reviewDetails, sections: guide.snapshot() });
     if (draftStatus.textContent !== "Đã lưu nháp trên trình duyệt.") draftStatus.textContent = "Đã lưu nháp trên trình duyệt.";
     draftProblem = false;
     return true;
@@ -334,7 +351,7 @@ function audioError(message) {
 }
 
 async function prepareMicrophone() {
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+  if (!microphoneAvailable()) {
     notify("Trình duyệt hiện không hỗ trợ ghi âm ở địa chỉ này. Hãy mở bằng HTTPS hoặc localhost.", true);
     return;
   }
@@ -343,7 +360,12 @@ async function prepareMicrophone() {
   updateControls();
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    startClock("preparation");
+    if (preparationMode.value === "flexible" && !budgetForPrompt()) {
+      phase = "preparation";
+      $("#timer").textContent = "—";
+      $("#timer-progress").hidden = true;
+      updateControls();
+    } else startClock("preparation");
     stream.getAudioTracks()[0]?.addEventListener("ended", () => {
       if (phase === "preparation") audioError("Micro đã ngắt kết nối. Kết nối lại rồi bắt đầu.");
       if (phase === "speaking") finishRecording();
@@ -358,21 +380,12 @@ async function prepareMicrophone() {
 function startRecording() {
   stopClock();
   try {
-    const device = new MediaRecorder(stream);
-    const chunks = [];
-    recorder = device;
-    device.ondataavailable = event => {
-      if (event.data.size) chunks.push(event.data);
-    };
-    device.onerror = () => {
-      if (recorder === device) audioError("Ghi âm bị gián đoạn. Hãy thử làm lại bài.");
-    };
-    device.onstop = () => {
+    const device = recorder = captureAudio(stream);
+    device.result.then(blob => {
       if (recorder !== device) return;
       stopClock();
       releaseMicrophone();
       recorder = undefined;
-      const blob = new Blob(chunks, { type: device.mimeType || chunks[0]?.type });
       if (!blob.size) {
         audioError("Chưa nhận được âm thanh. Hãy thử ghi âm lại.");
         return;
@@ -387,8 +400,9 @@ function startRecording() {
       phase = "review";
       updateControls();
       pronunciation.analyze(blob);
-    };
-    device.start();
+    }).catch(() => {
+      if (recorder === device) audioError("Ghi âm bị gián đoạn. Hãy thử làm lại bài.");
+    });
     recordingStartedAt = Date.now();
     startClock("speaking");
   } catch {
@@ -400,11 +414,7 @@ function finishRecording() {
   stopClock();
   phase = "finishing";
   updateControls();
-  try {
-    if (recorder?.state === "recording") recorder.stop();
-  } catch {
-    audioError("Không hoàn tất được bản ghi. Hãy thử ghi âm lại.");
-  }
+  recorder?.stop();
 }
 
 function wordCount(text) {
@@ -475,7 +485,8 @@ function makeHistoryItem(attempt) {
   panel.addEventListener("toggle", () => {
     if (panel.isConnected && !panel.open && historyNeedsRender && !$("#history-list").querySelector(".history-item[open]")) renderHistory();
   });
-  const amount = attempt.mode === "speaking" ? (attempt.duration ? attempt.duration + " giây ghi âm" : "Bản chép lời") : wordCount(attempt.text) + " từ";
+  const amount = attempt.mode === "speaking" ? (attempt.audio?.size && attempt.duration ? attempt.duration + " giây ghi âm" :
+    attempt.audioDeleted ? "Đã xóa bản ghi âm" : attempt.transcript ? "Bản chép lời" : "Bài nói đã lưu") : wordCount(attempt.text) + " từ";
   panel.append(node("p", dateFormat.format(new Date(attempt.savedAt)) + " · " + amount, "history-meta"));
 
   if (attempt.mode === "speaking" && attempt.audio instanceof Blob && attempt.audio.size) {
@@ -483,7 +494,23 @@ function makeHistoryItem(attempt) {
     audio.controls = true;
     audio.preload = "metadata";
     audio.setAttribute("aria-label", "Nghe lại bài nói");
-    panel.append(audio);
+    const remove = node("button", "Xóa bản ghi âm", "button subtle");
+    remove.type = "button";
+    remove.onclick = async () => {
+      if (!window.confirm("Xóa bản ghi âm trên thiết bị này? Bản chép lời và nhận xét đã lưu vẫn được giữ.")) return;
+      remove.disabled = true;
+      try {
+        await deleteRecordings(attempt.id);
+        panel.open = false;
+        await refreshHistory();
+        $("#history-message").textContent = "Đã xóa bản ghi âm.";
+        $("#history-heading").focus();
+      } catch {
+        $("#history-message").textContent = "Chưa xóa được bản ghi âm. Hãy thử lại.";
+        remove.disabled = false;
+      }
+    };
+    panel.append(audio, remove);
     panel.addEventListener("toggle", () => {
       if (panel.open && panel.isConnected && !speakers.has(audio)) {
         const url = URL.createObjectURL(attempt.audio);
@@ -526,7 +553,10 @@ function makeHistoryItem(attempt) {
     }));
     const index = history.findIndex(item => item.id === attempt.id);
     const previous = history.slice(index + 1).filter(item => sameExercise(attempt, item));
-    if (attempt.retryOriginal) previous.unshift(attempt.retryOriginal);
+    if (attempt.retryOriginal) {
+      const original = history.find(item => item.id === attempt.retryOriginal.id) ?? attempt.retryOriginal;
+      if (!previous.some(item => item.id && item.id === original.id)) previous.unshift(original);
+    }
     if (previous.length) panel.append(comparisonPanel(attempt, previous, time => dateFormat.format(new Date(time)), speakers));
   });
   return panel;
@@ -545,17 +575,20 @@ function renderHistory() {
 async function refreshHistory() {
   const currentRequest = ++historyRequest;
   try {
-    const items = await readAttempts();
+    const items = (await readAttempts()).filter(item => item && ["speaking", "writing"].includes(item.mode) &&
+      Number.isFinite(item.savedAt) && Math.abs(item.savedAt) <= 8640000000000000).map(item => ({ ...item,
+      prompt: item.prompt ?? { title: "Bài luyện đã lưu" }, ...(item.mode === "writing" && typeof item.text !== "string" ? { text: "" } : {}) }));
     if (currentRequest !== historyRequest) return;
     const changed = items.length !== history.length || items.some((item, i) => {
       const old = history[i];
-      return old.id !== item.id || old.savedAt !== item.savedAt || old.feedback !== item.feedback ||
-        old.transcript !== item.transcript || old.text !== item.text;
+      return old.id !== item.id || old.savedAt !== item.savedAt || old.feedback !== item.feedback || old.audioDeleted !== item.audioDeleted ||
+        old.transcript !== item.transcript || old.text !== item.text || Boolean(old.retryOriginal?.audio) !== Boolean(item.retryOriginal?.audio);
     });
     if (changed) history = items;
     $("#history-message").textContent = "";
     $("#history-count").textContent = history.length;
     $("#history-count").hidden = !history.length;
+    $("#erase-recordings").hidden = !history.some(item => item.audio?.size || item.retryOriginal?.audio?.size);
     if (changed && !$("#history-view").hidden) {
       if ($("#history-list").querySelector(".history-item[open]")) historyNeedsRender = true;
       else renderHistory();
@@ -565,6 +598,20 @@ async function refreshHistory() {
     $("#history-message").textContent = "Không mở được lịch sử. Hãy kiểm tra quyền lưu trữ của trình duyệt rồi mở lại mục này.";
   }
 }
+
+$("#erase-recordings").onclick = async event => {
+  const control = event.currentTarget;
+  if (!window.confirm("Xóa mọi bản ghi âm của hồ sơ này trên trình duyệt? Bản chép lời và nhận xét đã lưu vẫn được giữ.")) return;
+  control.disabled = true;
+  try {
+    await deleteRecordings();
+    for (const item of $("#history-list").querySelectorAll(".history-item[open]")) item.open = false;
+    await refreshHistory();
+    $("#history-message").textContent = "Đã xóa mọi bản ghi âm của hồ sơ này trên trình duyệt.";
+    $("#history-heading").focus();
+  } catch { $("#history-message").textContent = "Chưa xóa được các bản ghi âm. Hãy thử lại."; }
+  finally { control.disabled = false; }
+};
 
 function openHistory() {
   if (!$("#history-view").hidden) return;

@@ -1,7 +1,7 @@
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, context) {
     const path = new URL(request.url).pathname;
-    if (path.startsWith("/api/")) return handleApi(request, env);
+    if (path.startsWith("/api/")) return handleApi(request, env, fetch, context?.accountId);
     if (!["GET","HEAD"].includes(request.method)) return new Response(null, { status: 405 });
     const asset = assets[path === "/" ? "/index.html" : path];
     if (!asset) return new Response("Not found", { status: 404 });

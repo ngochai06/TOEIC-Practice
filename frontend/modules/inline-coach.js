@@ -3,6 +3,45 @@ import { element } from "./common.js";
 import { inboxRequirements } from "../data/inbox-requirements.js";
 import { recordReviewPractice, reviewResult } from "./notebook-data.js";
 import { retryAnswer } from "./retry-answer.js";
+import { sentenceChanges } from "./attempt-comparison.js";
+
+const correctionLabels = { grammar: "Ngữ pháp", "word-choice": "Chọn từ", collocation: "Kết hợp từ",
+  style: "Phong cách · tùy chọn", advanced: "Diễn đạt nâng cao · tùy chọn" };
+
+function renderWritingFeedback(panel, details, answer) {
+  panel.replaceChildren();
+  if (!details) return;
+  for (const correction of details.corrections) {
+    const row = element("p");
+    const quote = element("mark", correction.quote);
+    const replacement = element("span", ` → ${correction.correction}`);
+    quote.lang = replacement.lang = "en";
+    row.append(element("strong", correctionLabels[correction.kind] + " · "), quote, replacement, element("span", " — " + correction.reason));
+    panel.append(row);
+  }
+  if (!details.versions) return;
+  const versions = { minimal: "Chỉnh ngữ pháp tối thiểu", natural: "Cách viết tự nhiên hơn", model: "Bài mẫu nâng cao" };
+  for (const [key, title] of Object.entries(versions)) {
+    const section = element("details", undefined, "attempt-comparison");
+    section.append(element("summary", title));
+    const diff = sentenceChanges(answer, details.versions[key]);
+    const columns = element("div", undefined, "compare-grid");
+    for (const [label, lines] of [["Bài của bạn", diff.original], [title, diff.revision]]) {
+      const column = element("div", undefined, "compare-text");
+      column.append(element("h4", label));
+      for (const line of lines) {
+        const paragraph = element("p");
+        const content = element(line.change === "same" ? "span" : "mark", line.text);
+        content.lang = "en";
+        paragraph.append(content);
+        column.append(paragraph);
+      }
+      columns.append(column);
+    }
+    section.append(columns);
+    panel.append(section);
+  }
+}
 
 function taskContext(mode, prompt) {
   const requirements = prompt.subject && prompt.id ? inboxRequirements(prompt) : [];
@@ -90,6 +129,9 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
   const status = element("p", "", "practice-note");
   status.setAttribute("role", "status");
   const output = element("div", initial.feedback || "", "coach-copy");
+  const structured = element("div");
+  let details = initial.reviewDetails;
+  const evidenceId = initial.id ?? crypto.randomUUID();
   const transcript = element("textarea");
   Object.assign(transcript, { lang: "en", rows: 3, maxLength: 12000, value: initial.transcript || "" });
   const transcriptBox = element("details", undefined, "translation-hint");
@@ -99,10 +141,10 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
   const controls = element("div", undefined, "actions");
   controls.append(action, cancel);
   panel.replaceChildren(controls, element("small", speaking
-    ? "Gia sư nhận xét ý và cách diễn đạt từ bản chép lời. Khi dùng Groq, bản ghi sẽ được gửi để chép lời nếu ô này trống."
+    ? "Gia sư nhận xét ý và cách diễn đạt từ bản chép lời. Chỉ có bản chép lời thì không đo được phát âm, trọng âm, ngữ điệu hoặc khoảng ngắt. Khi dùng Groq, bản ghi được gửi để chép lời nếu ô này trống."
     : "Khi dùng Groq, nút này gửi đề và phần bạn đã viết để nhận góp ý.", "practice-note"), status);
   if (speaking) panel.append(transcriptBox);
-  panel.append(output);
+  panel.append(output, structured);
   const practiceLink = element("a", "Ôn lỗi này ở Hôm nay", "text-button");
   practiceLink.href = "./#today-mistakes-title";
   practiceLink.hidden = true;
@@ -113,26 +155,28 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
   let closeRetry;
   retry.onclick = () => {
     if (closeRetry) return;
-    const original = { savedAt: initial.savedAt || Date.now(), feedback: output.textContent,
+    const original = { id: initial.id, savedAt: initial.savedAt || Date.now(), feedback: output.textContent,
       ...(speaking ? { transcript: text(), audio: audio() } : { text: text() }) };
     editor.hidden = false;
     retry.hidden = true;
     closeRetry = retryAnswer(editor, mode, prompt, original, attachReview);
   };
   let reviewedText = initial.feedback ? (speaking ? transcript.value : writing()).trim() : "";
+  if (!speaking && details?.corrections && Array.isArray(details.corrections)) renderWritingFeedback(structured, details, reviewedText);
   let request;
   cancel.hidden = true;
   const text = () => (speaking ? transcript.value : writing()).trim();
   function refresh() {
     action.disabled = Boolean(request) || !(text() || speaking && audio());
     output.hidden = !output.textContent;
+    structured.hidden = text() !== reviewedText;
     retry.hidden = !allowRetry || Boolean(closeRetry || request) || !reviewedText || text() !== reviewedText;
     if (output.textContent && !request) status.textContent = text() !== reviewedText
       ? "Bạn đã sửa câu trả lời. Bấm nhận xét lại để kiểm tra bản mới." : "";
   }
   function snapshot() {
     return { ...(speaking && text() ? { transcript: text() } : {}),
-      ...(reviewedText && reviewedText === text() && output.textContent ? { feedback: output.textContent } : {}) };
+      ...(reviewedText && reviewedText === text() && output.textContent ? { feedback: output.textContent, ...(details ? { reviewDetails: details } : {}) } : {}) };
   }
   function stop() {
     request?.abort();
@@ -165,16 +209,19 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
         answer = transcript.value = words.trim();
       }
       status.textContent = "Đang đối chiếu câu trả lời với yêu cầu của đề…";
-      const raw = await ask(engine, "review", { task: taskContext(mode, prompt), answer, withPractice: true }, { signal });
+      const raw = await ask(engine, "review", { task: taskContext(mode, prompt), answer, mode, withPractice: true }, { signal });
       if (signal.aborted) return;
-      const { feedback, practice } = reviewResult(raw, answer);
+      const review = reviewResult(raw, answer);
+      const { feedback, practice } = review;
+      details = review.details;
       reviewedText = answer;
       output.textContent = feedback;
+      if (!speaking) renderWritingFeedback(structured, details, answer);
       practiceLink.hidden = true;
       status.textContent = "";
       if (text() === answer) {
         if (practice) {
-          const note = recordReviewPractice(mode, prompt.title, practice);
+          const note = recordReviewPractice(mode, prompt.title, practice, new Date(), evidenceId);
           if (note) {
             practiceLink.href = "./?mistake=" + encodeURIComponent(note.id) + "#today-mistakes-title";
             practiceLink.hidden = false;

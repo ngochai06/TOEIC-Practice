@@ -9,6 +9,34 @@ const wordIssues = {
   UnexpectedBreak: "Ngắt ở vị trí này", MissingBreak: "Nên ngắt ở vị trí này", Monotone: "Thử thay đổi cao độ"
 };
 let service;
+const clipCleanup = new WeakMap();
+
+function audioCue(label, playback, start, end) {
+  const cue = element("button", label, "button subtle");
+  cue.type = "button";
+  cue.onclick = async () => {
+    clipCleanup.get(playback)?.();
+    try { await playback.play(); } catch { return; }
+    if (!Number.isFinite(playback.duration) || start >= playback.duration) return;
+    playback.currentTime = start;
+    if (!Number.isFinite(end)) return;
+    const cleanup = () => {
+      playback.removeEventListener("timeupdate", stopAtEnd);
+      playback.removeEventListener("pause", cleanup);
+      clipCleanup.delete(playback);
+    };
+    const stopAtEnd = () => {
+      if (playback.currentTime >= Math.min(end, playback.duration)) {
+        playback.pause();
+        cleanup();
+      }
+    };
+    clipCleanup.set(playback, cleanup);
+    playback.addEventListener("timeupdate", stopAtEnd);
+    playback.addEventListener("pause", cleanup, { once: true });
+  };
+  return cue;
+}
 
 function cloudAvailable() {
   service ??= fetch("./api/pronunciation").then(async response => response.ok && (await response.json()).configured === true).catch(() => false);
@@ -60,7 +88,7 @@ function pitchChart(contour) {
   return chart;
 }
 
-function renderVoice(container, voice) {
+function renderVoice(container, voice, playback) {
   if (!voice) {
     container.textContent = "Chưa nhận được đủ giọng nói rõ để đo cao độ. Hãy thử nói gần micro hơn.";
     return;
@@ -70,10 +98,24 @@ function renderVoice(container, voice) {
     metrics([["Dao động cao độ", `${range} bán âm`], ["Cuối đoạn ghi", endings[voice.ending] ?? "Chưa đủ dữ liệu"], ["Khoảng ngắt từ 0,35 giây", String(voice.pauses.length)]]),
     pitchChart(voice.contour)
   );
+  if (playback && voice.pauseSegments.length) {
+    const details = element("details", undefined, "translation-hint");
+    details.append(element("summary", "Nghe lại khoảng ngắt ước tính"));
+    const list = element("ol");
+    const format = new Intl.NumberFormat("vi", { maximumFractionDigits: 1 });
+    for (const { start, end } of voice.pauseSegments) {
+      const item = element("li");
+      item.append(audioCue(`Nghe tại ${format.format(start)} giây`, playback, Math.max(0, start - 0.3), end + 0.3));
+      list.append(item);
+    }
+    details.append(list);
+    container.append(details);
+  }
 }
 
 function renderAssessment(container, result, playback) {
   const scores = Object.entries(scoreLabels).flatMap(([key, label]) => result.scores[key] === null ? [] : [[label, `${result.scores[key]}/100`]]);
+  if (Number.isFinite(result.wordsPerMinute)) scores.push(["Tốc độ theo từ Azure nhận dạng", `${result.wordsPerMinute} từ/phút`]);
   container.replaceChildren(metrics(scores));
   if (result.scores.prosody === null) container.append(element("p", "Bản ghi này chưa có điểm ngữ điệu.", "practice-note"));
   if (!result.words.length) return;
@@ -93,13 +135,9 @@ function renderAssessment(container, result, playback) {
       const sounds = word.phonemes.filter(sound => sound.accuracy !== null && sound.accuracy < 70);
       if (sounds.length) item.append(element("p", `Âm nên luyện: ${sounds.map(sound => `${sound.text} (${sound.accuracy})`).join(" · ")}`, "voice-sounds"));
       if (word.start !== null && playback) {
-        const cue = element("button", "Nghe đoạn này", "button subtle");
-        cue.type = "button";
+        const end = word.duration ? word.start + word.duration + 0.15 : undefined;
+        const cue = audioCue("Nghe đoạn này", playback, Math.max(0, word.start - 0.1), end);
         cue.setAttribute("aria-label", `Nghe đoạn có từ ${word.text}`);
-        cue.onclick = async () => {
-          await playback.play().catch(() => {});
-          if (Number.isFinite(playback.duration) && word.start < playback.duration) playback.currentTime = Math.max(0, word.start - 0.1);
-        };
         item.append(cue);
       }
     }
@@ -218,7 +256,7 @@ export function initPronunciation(root, playback) {
         if (attempt !== take) return;
         const voice = analyzeVoice(samples);
         take.samples = samples;
-        renderVoice(localOutput, voice);
+        renderVoice(localOutput, voice, playback);
         score(take);
       } catch {
         if (attempt === take) localOutput.textContent = "Trình duyệt chưa phân tích được định dạng bản ghi này. Bạn vẫn có thể nghe lại.";

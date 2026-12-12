@@ -82,7 +82,7 @@ function show() {
   if (tab === "words" && term === "today") words.openToday();
   else if (tab === "words" && term === "session") words.openBudget();
   else if (tab === "words" && term === "quick") words.openQuick();
-  else if (changing && tab === "words") words.refresh();
+  else if (tab === "words") words.openCatalog();
   if (changing && tab === "vocab") cards.refresh();
   if (changing && tab === "cloze") cloze.refresh();
   if (tab === "guide-email") guided.openEmail(term);
@@ -143,5 +143,5 @@ document.addEventListener("visibilitychange", async () => {
 });
 window.addEventListener("pagehide", () => {
   window.speechSynthesis?.cancel();
-  panels[activeTab]?.leave();
+  panels[activeTab]?.leave(true);
 });

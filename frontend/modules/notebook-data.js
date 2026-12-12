@@ -4,6 +4,16 @@ import { changedRecord, read, save } from "./common.js";
 import { englishWords, sameEnglishWords } from "./english-answer.js";
 
 export const notebookKey = "notebook";
+export const mistakeCategories = {
+  articles: "Mạo từ", number: "Danh từ số ít và số nhiều", tense: "Thì động từ", agreement: "Hòa hợp chủ ngữ và động từ",
+  prepositions: "Giới từ", "word-form": "Dạng từ", "verb-pattern": "Cấu trúc động từ", collocation: "Kết hợp từ",
+  "sentence-structure": "Cấu trúc câu", pronunciation: "Phát âm", fluency: "Độ trôi chảy", "idea-development": "Phát triển ý", vocabulary: "Từ vựng"
+};
+
+export function notebookCategory(entry) {
+  if (Object.hasOwn(mistakeCategories, entry.category)) return entry.category;
+  return writingRules.find(rule => entry.id === "writing:" + rule.title)?.category ?? "";
+}
 
 function savedEntries() {
   const entries = read(notebookKey, []);
@@ -23,7 +33,7 @@ function storeEntry(entry) {
 
 function vocabularyEntry(type, word, { question, expected = word.term, submitted = "", source, reason = "wrong", explanation = "", lang = "en" }) {
   return { id: type + ":" + word.term, title: word.term, source, question, lang, expected, submitted, reason,
-    explanation, example: word.example, meaning: word.meaning, themeId: word.themeId, resolved: false };
+    explanation, example: word.example, meaning: word.meaning, themeId: word.themeId, category: "vocabulary", resolved: false };
 }
 
 export function recordWordMistake(type, word, context) {
@@ -40,19 +50,34 @@ export function reviewResult(raw, answer) {
   const p = data.practice;
   const valid = p && ["title", "quote", "correction", "reason", "prompt", "answer"].every(k => typeof p[k] === "string" && p[k].trim() && p[k].length <= 800)
     && answer.includes(p.quote) && p.quote.trim() !== p.correction.trim() && p.prompt.split("____").length === 2 && englishWords(p.answer).length;
-  return { feedback: data.feedback.trim(), practice: valid ? p : null };
+  const kinds = ["grammar", "word-choice", "collocation", "style", "advanced"];
+  const corrections = (Array.isArray(data.corrections) ? data.corrections : []).filter(item =>
+    item && kinds.includes(item.kind) && [item.quote, item.correction, item.reason].every(value =>
+      typeof value === "string" && value.trim() && value.length <= 800) &&
+    answer.includes(item.quote) && item.quote.trim() !== item.correction.trim()).slice(0, 3);
+  const versions = ["minimal", "natural", "model"].every(key => typeof data.versions?.[key] === "string" &&
+    data.versions[key].trim() && data.versions[key].length <= 12000) ? Object.fromEntries(
+      ["minimal", "natural", "model"].map(key => [key, data.versions[key].trim()])) : null;
+  const genuine = !Array.isArray(data.corrections) || corrections.some(item =>
+    ["grammar", "word-choice", "collocation"].includes(item.kind) && item.quote === p?.quote && item.correction === p?.correction);
+  return { feedback: data.feedback.trim(), practice: valid && genuine ? p : null,
+    ...(corrections.length || versions ? { details: { corrections, versions } } : {}) };
 }
 
-export function recordReviewPractice(mode, context, p, now = new Date()) {
+export function recordReviewPractice(mode, context, p, now = new Date(), evidenceId) {
   const source = mode === "speaking" ? "Speaking" : "Writing";
   const existing = savedEntries().find(e => e.coach && e.source === source && e.question === p.quote && e.expected === p.correction);
-  if (existing && !existing.resolved) return existing;
+  const evidence = existing?.evidence ?? [];
+  if (existing && (evidence.includes(evidenceId) || !existing.resolved && !evidenceId)) return existing;
   const due = new Date(now);
   due.setDate(due.getDate() + 2);
   due.setHours(0, 0, 0, 0);
   const entry = { id: existing?.id ?? "coach:" + crypto.randomUUID(), coach: true, source, context, title: p.title,
     question: p.quote, expected: p.correction, explanation: p.reason, lang: "en", resolved: false,
-    dueAt: due.getTime(), practice: { prompt: p.prompt, answer: p.answer } };
+    dueAt: existing && !existing.resolved ? existing.dueAt : due.getTime(), practice: { prompt: p.prompt, answer: p.answer },
+    ...((Object.hasOwn(mistakeCategories, p.category) && !["pronunciation", "fluency"].includes(p.category)) ? { category: p.category } :
+      existing?.category ? { category: existing.category } : {}),
+    ...(evidenceId ? { evidence: [...evidence, evidenceId].slice(-64) } : {}) };
   return storeEntry(entry) ? entry : null;
 }
 
@@ -99,16 +124,19 @@ export function resolveWordMistake(type, term) {
 const writingRules = [
   {
     match: /\b(please\s+)confirmation\b/i, replace: "$1confirm", title: "confirm / confirmation",
+    category: "word-form",
     explanation: "Sau “please”, dùng động từ “confirm”. “Confirmation” là danh từ.",
     practice: { prompt: "We need written ____ before we book the room.", answer: "confirmation" }
   },
   {
     match: /\b(please\s+)advice\s+me\b/i, replace: "$1advise me", title: "advise / advice",
+    category: "word-form",
     explanation: "“Advise” là động từ chỉ hành động đưa ra lời khuyên. “Advice” là danh từ.",
     practice: { prompt: "Thank you for your helpful ____ about the interview.", answer: "advice" }
   },
   {
     match: /\b(look forward to\s+)hear(\s+from you)\b/i, replace: "$1hearing$2", title: "look forward to + V-ing",
+    category: "verb-pattern",
     explanation: "Sau “look forward to”, dùng danh từ hoặc động từ thêm -ing.",
     practice: { prompt: "We look forward to ____ your team at the conference. (meet)", answer: "meeting" }
   }
@@ -121,7 +149,7 @@ export function captureWritingMistakes(text, promptTitle) {
     if (!sentence) continue;
     storeEntry({ id: "writing:" + rule.title, title: rule.title, source: "Writing", context: promptTitle,
       question: sentence, lang: "en", expected: sentence.replace(rule.match, rule.replace), submitted: sentence,
-      explanation: rule.explanation, practice: rule.practice, reason: "wrong", resolved: false });
+      explanation: rule.explanation, practice: rule.practice, category: rule.category, reason: "wrong", resolved: false });
   }
 }
 
@@ -131,7 +159,7 @@ export function addWritingCorrection(original, corrected) {
   const title = corrected.length > 72 ? corrected.slice(0, 69).trimEnd() + "…" : corrected;
   const entry = { id: duplicate?.id ?? "note:" + crypto.randomUUID(), title: rule?.title ?? title,
     source: "Writing", question: original, lang: "en", expected: corrected, submitted: original,
-    explanation: rule?.explanation, practice: rule?.practice, manual: true, reason: "wrong", resolved: false };
+    explanation: rule?.explanation, practice: rule?.practice, category: rule?.category, manual: true, reason: "wrong", resolved: false };
   return storeEntry(entry) ? entry : null;
 }
 

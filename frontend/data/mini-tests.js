@@ -1,11 +1,8 @@
+import { answerFromSchedule, describePicture, writePictureSentence } from "./picture-and-schedule.js";
 import { fullTests } from "./full-tests.js";
 import { prompts } from "../prompts.js";
 import { themedPromptId } from "./themed-prompts.js";
 
-const photo = {
-  src: "./assets/office-supply-room.jpg",
-  alt: "Phòng vật tư với hai người đứng bên quầy. Một người mở thùng giấy, người còn lại cầm bảng kẹp. Các thùng giấy được xếp trên kệ phía sau."
-};
 const reading = "Thank you for visiting the Westbrook Business Center. The main entrance will be closed on Friday for scheduled maintenance. Please use the entrance next to the parking lot. If you need assistance, contact the reception desk before five o'clock.";
 const opinion = prompts.speaking[0];
 const email = prompts.writing[2];
@@ -48,14 +45,7 @@ export const miniTests = [
         sample: reading,
         checks: ["Ngắt nhẹ sau dấu chấm và sau mệnh đề bắt đầu bằng “If”.", "Nhấn các thông tin chính như Friday, parking lot và five o'clock."]
       },
-      {
-        title: "Mô tả ảnh",
-        instruction: "Describe the picture in as much detail as you can.",
-        photo,
-        prepare: 45, respond: 30,
-        sample: "The picture shows two coworkers standing at a counter in a supply room. The man on the left is opening a cardboard box. The woman beside him is looking down at a clipboard. Behind them, several boxes are stacked on metal shelves.",
-        checks: ["Mở đầu bằng bối cảnh chung rồi nói đến từng người.", "Dùng thì hiện tại tiếp diễn cho hành động và từ chỉ vị trí cho đồ vật."]
-      },
+      describePicture,
       {
         title: "Trả lời câu hỏi",
         instruction: "Answer the question and give a reason for your choice.",
@@ -64,15 +54,7 @@ export const miniTests = [
         sample: "I'd prefer ordering food to the office because it saves time. On busy days, we can eat together in the break room without walking to a restaurant or waiting for a table. I'd ask everyone for their dietary preferences before placing the order.",
         checks: ["Nêu lựa chọn ngay trong câu đầu.", "Dùng một lý do và một chi tiết cụ thể để giải thích."]
       },
-      {
-        title: "Trả lời theo thông tin cho sẵn",
-        instruction: "Use the schedule to answer the attendee's question.",
-        text: "Friday Workshop Schedule\n9:00 a.m. — Welcome, Main Hall\n10:00 a.m. — Spreadsheet Basics, Room 204\n11:30 a.m. — Customer Service, Room 106\n1:00 p.m. — Networking Lunch, Main Hall",
-        question: "I can arrive at 10:30 a.m. Which workshop can I still attend before lunch, and where will it be held?",
-        prepare: 45, respond: 30,
-        sample: "You can still attend the Customer Service workshop. It starts at eleven thirty in Room 106. The Spreadsheet Basics session starts at ten, so it will already be underway when you arrive.",
-        checks: ["Chọn đúng buổi còn kịp tham dự trước bữa trưa.", "Nêu tên buổi, giờ bắt đầu và số phòng chính xác."]
-      },
+      answerFromSchedule,
       {
         title: "Nêu ý kiến",
         instruction: opinion.instruction,
@@ -88,15 +70,7 @@ export const miniTests = [
     mode: "writing",
     label: "Writing A · 3 câu hỗn hợp",
     questions: [
-      {
-        title: "Viết câu theo ảnh",
-        instruction: "Write one sentence about the picture using both of the words below. You may change their forms.",
-        text: "open / while",
-        photo,
-        respond: 60,
-        sample: "A man is opening a box while his coworker checks a clipboard.",
-        checks: ["Viết một câu hoàn chỉnh, đúng với nội dung ảnh.", "Dùng cả hai từ gợi ý. Có thể đổi open thành opening."]
-      },
+      writePictureSentence,
       {
         title: "Phản hồi email",
         instruction: email.instruction,

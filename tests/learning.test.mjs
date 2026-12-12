@@ -46,7 +46,7 @@ test("catalog imports keep existing entries and validate atomically", () => {
   try {
     const seed = readCatalog(db);
     assert.ok(seed.words.length >= 680);
-    assert.equal(seed.prompts.writing.length, 54);
+    assert.ok(seed.prompts.writing.some(prompt => prompt.kind === "picture"));
     const wrong = structuredClone(seed);
     wrong.words[0].level = "Z9";
     assert.throws(() => importCatalog(db, wrong), /hợp lệ/);
@@ -195,4 +195,88 @@ test("account sync isolates users, accepts retries and preserves a newer draft o
   const changes = (await (await api(endpoint(route + "&after=" + saved.revision, "GET", undefined, a.cookie))).json()).records;
   assert.deepEqual(changes, [{ kind: "draft", key: "w1", revision: deletion.revision, payload: null }]);
   assert.equal((await put(first)).conflict, true);
+});
+
+test("reset clears only the authorized learner and fences an in-flight upload by an old device", async t => {
+  const db = openDatabase(":memory:");
+  t.after(() => db.close());
+  const api = createLearningApi(db, { now: () => instant });
+  const learner = { email: "privacy@example.test", password };
+  const other = { email: "separate@example.test", password };
+  const sessionCookie = reply => reply.headers.get("set-cookie").split(";")[0];
+  const account = await api(endpoint("register", "POST", learner));
+  const signedIn = sessionCookie(account);
+  const { user } = await account.json();
+  const oldDevice = sessionCookie(await api(endpoint("login", "POST", learner)));
+  const otherAccount = await api(endpoint("register", "POST", other));
+  const otherDevice = sessionCookie(otherAccount);
+  const otherUser = (await otherAccount.json()).user;
+  const route = id => "records?owner=" + id;
+  const attempt = { kind: "attempt", key: "test-attempt", base: 0, payload: {
+    id: "test-attempt", text: "Original learner response", mode: "writing", savedAt: instant, prompt: { id: "w1", title: "Email" }
+  } };
+  for (const [id, cookie] of [[user.id, signedIn], [otherUser.id, otherDevice]]) {
+    assert.equal((await api(endpoint(route(id), "PUT", attempt, cookie))).status, 200);
+  }
+  const exam = { id: "test-exam", testId: "full-writing", finishedAt: instant, results: Array.from({ length: 8 }, () => ({ state: "answered", timedOut: false, text: "not part of the summary" })) };
+  assert.equal((await api(endpoint(route(user.id), "PUT", { kind: "exam", key: exam.id, base: 0, payload: { ...exam, results: [] } }, signedIn))).status, 400);
+  assert.equal((await api(endpoint(route(user.id), "PUT", { kind: "exam", key: exam.id, base: 0, payload: exam }, signedIn))).status, 200);
+  const sync = await (await api(endpoint(route(user.id), "GET", undefined, signedIn))).json();
+  assert.equal(sync.records.find(record => record.kind === "exam").payload.results[0].text, undefined);
+  assert.equal((await api(endpoint("profile", "PUT", { level: "B1", examDate: "2027-02-01", focus: "both", zone: "UTC", target: 3 }, signedIn))).status, 200);
+  assert.equal((await api(endpoint("today", "GET", undefined, signedIn))).status, 200);
+  const reset = (candidate, origin) => api(endpoint("data", "DELETE", { password: candidate }, signedIn, origin));
+  assert.equal((await reset(password, "https://elsewhere.test")).status, 403);
+  assert.equal((await reset("wrong-example-password")).status, 403);
+  assert.equal(db.prepare("SELECT count(*) AS count FROM learning_records WHERE user_id = ?").get(user.id).count, 2);
+
+  let stream;
+  const pending = api(new Request(`https://practice.test/api/learning/${route(user.id)}`, {
+    method: "PUT", duplex: "half", headers: { "Content-Type": "application/json", Cookie: oldDevice },
+    body: new ReadableStream({ start(controller) { stream = controller; } })
+  }));
+  const cleared = await reset(password);
+  assert.equal(cleared.status, 200);
+  const renewed = sessionCookie(cleared);
+  const cleanProfile = await cleared.json();
+  assert.deepEqual(cleanProfile, { user: { ...user, generation: 1 }, profile: null, placement: null });
+  stream.enqueue(new TextEncoder().encode(JSON.stringify(attempt)));
+  stream.close();
+  assert.equal((await pending).status, 401);
+  assert.equal((await api(endpoint(route(user.id), "PUT", attempt, renewed))).status, 409);
+
+  const fresh = endpoint(route(user.id), "GET", undefined, renewed);
+  fresh.headers.set("X-TOEIC-Learning-Generation", "1");
+  assert.deepEqual(await (await api(fresh)).json(), { records: [] });
+  assert.equal(db.prepare("SELECT count(*) AS count FROM study_words WHERE user_id = ?").get(user.id).count, 0);
+  assert.equal((await (await api(endpoint(route(otherUser.id), "GET", undefined, otherDevice))).json()).records.length, 1);
+  assert.equal((await api(endpoint("login", "POST", learner))).status, 200);
+});
+
+test("draft sync accepts the latest revision of the same editor while retaining cross-device conflicts", async t => {
+  const db = openDatabase(":memory:");
+  t.after(() => db.close());
+  const api = createLearningApi(db);
+  const res = await api(endpoint("register", "POST", { email: "reloading@example.test", password }));
+  const cookie = res.headers.get("set-cookie").split(";")[0];
+  const { user } = await res.json();
+  const route = "records?owner=" + user.id;
+  const draft = { promptId: "w1", title: "An email", id: "shared-draft", phase: "writing",
+    editorId: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", remaining: 120, updatedAt: instant, text: "", revision: 1 };
+  const put = async (payload, base = 0) => (await api(endpoint(route, "PUT", { kind: "draft", key: "w1", base, payload }, cookie))).json();
+  const blank = await put(draft);
+  const next = { ...draft, text: "Body paragraph", sections: ["", "Body paragraph", "", "", ""], revision: 7 };
+  const accepted = await put(next);
+  assert.ok(accepted.revision > blank.revision);
+  assert.equal(accepted.conflict, undefined);
+  const superseded = await put(draft, accepted.revision);
+  assert.equal(superseded.superseded, true);
+  assert.deepEqual(superseded.payload, next);
+  const simultaneous = await put({ ...next, text: "A competing edit" }, accepted.revision);
+  assert.equal(simultaneous.conflict, true);
+  assert.equal(simultaneous.superseded, false);
+  const foreign = await put({ ...draft, editorId: "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb", revision: 9 });
+  assert.equal(foreign.conflict, true);
+  assert.equal(foreign.superseded, undefined);
+  assert.deepEqual(foreign.payload.sections, next.sections);
 });

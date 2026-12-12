@@ -4,7 +4,7 @@ import { byId, element, storageKey } from "./common.js";
 import { completedDailyTerms, dailyVocabulary } from "./daily-vocabulary.js";
 import { learning, learningRequest, refreshPlan } from "./learning-client.js";
 import { weeklyReview } from "./weekly-review.js";
-import { activeBudget, budgetPractice, budgetWords, selectBudget } from "./session-budget.js";
+import { activeBudget, budgetPractice, budgetTask, budgetWords, selectBudget } from "./session-budget.js";
 import { notebookEntries, notebookSummary, pendingPractice } from "./notebook-data.js";
 import { todayMistakes } from "./today-mistakes.js";
 import { nextActivity, practiceUrl, savedToday, scheduledTask } from "./today-session.js";
@@ -12,7 +12,7 @@ import { latestWritingDraft } from "./writing-drafts.js";
 
 let attempts = [];
 let editingEnding;
-let historyAvailable = true;
+let historyStatus = "loading";
 let refreshId = 0;
 const renderMistakes = todayMistakes(byId("today-mistake-practice"), render);
 
@@ -33,7 +33,8 @@ function step(label, detail, href, complete) {
 function render() {
   const daily = dailyVocabulary();
   const done = completedDailyTerms(daily);
-  const task = scheduledTask(daily);
+  const budget = activeBudget(daily);
+  const task = budget ? budgetTask(daily, budget) : scheduledTask(daily);
   const mistakes = notebookSummary();
   const queue = pendingPractice();
   const candidates = [...prompts.writing];
@@ -98,7 +99,7 @@ function render() {
   }
   if (task) {
     const hasDraft = draft?.promptId === task.prompt.id;
-    const status = practiced ? "Đã lưu bài" : hasDraft ? "Có bản nháp" : "Chưa hoàn thành";
+    const status = practiced ? "Đã lưu bài" : hasDraft ? "Có bản nháp" : historyStatus === "ready" ? "Chưa hoàn thành" : "Chưa xác nhận";
     steps.push(step(task.label, `${task.duration} · ${status}`, practiced && !hasDraft ? "./practice.html?view=history" : practiceUrl(task.prompt.id, hasDraft ? "resume" : "start"), practiced));
   }
   byId("today-steps").replaceChildren(...steps);
@@ -112,7 +113,6 @@ function render() {
   const notebook = byId("today-notebook");
   notebook.href = "./study.html#notebook";
   notebook.textContent = "Mở sổ lỗi";
-  const budget = activeBudget(daily);
   for (const button of document.querySelectorAll("[data-budget]")) {
     button.setAttribute("aria-pressed", String(budget?.minutes === Number(button.dataset.budget)));
     button.disabled = !daily.date;
@@ -124,7 +124,7 @@ function render() {
     byId("today-agenda-title").textContent = "Buổi học " + budget.minutes + " phút";
     const agenda = [];
     if (budget.terms.length) agenda.push(step("Nhớ lại cụm từ", (budget.terms.length - remaining) + "/" + budget.terms.length + " cụm", vocabUrl, !remaining));
-    if (task) agenda.push(step(task.label, practiced ? "Đã lưu bài" : "Dùng lại một cụm vừa ôn", practice, practiced));
+    if (task) agenda.push(step(task.label, practiced ? "Đã lưu bài" : budget.reason || "Dùng lại một cụm vừa ôn", practice, practiced));
     byId("today-steps").replaceChildren(...agenda);
     if (!draft && action.type !== "offline") {
       skip.hidden = true;
@@ -139,13 +139,19 @@ function render() {
       }
     }
   }
-  const week = weeklyReview(attempts, notebookEntries());
-  byId("weekly-count").textContent = week.writing + " bài viết · " + week.speaking + " bài nói trên máy này · " + week.resolved + " lỗi đã sửa" + (week.previousWriting ? " · 7 ngày trước: " + week.previousWriting + " bài viết" : "");
+  const week = weeklyReview(attempts, notebookEntries(), Date.now(), learning.profile?.zone);
+  const prior = week.previousWriting || week.previousSpeaking ? ` · Tuần trước: ${week.previousWriting} bài viết, ${week.previousSpeaking} bài nói trên máy này` : "";
+  const active = week.activeDays ? ` · ${week.activeDays} ngày lưu bài hoặc cập nhật sổ lỗi` : "";
+  byId("weekly-count").textContent = `${week.writing} bài viết · ${week.speaking} bài nói trên máy này · ${week.resolved} lỗi đã sửa${active}${prior}`;
   const item = week.next?.note;
   byId("weekly-original").hidden = !item;
   byId("weekly-original").textContent = item?.question || "";
   byId("weekly-reason").textContent = item ? (week.next.count > 1 ? "Bạn đã gặp lỗi này " + week.next.count + " lần trong 7 ngày qua. " : "Còn một lỗi cần luyện lại. ") + item.title :
     week.writing || week.speaking ? "Mở lịch sử để đối chiếu những lần làm cùng đề." : "Lưu bài đầu tiên để bắt đầu theo dõi tiến bộ.";
+  if (historyStatus !== "ready" && !attempts.length) {
+    byId("weekly-count").textContent = historyStatus === "loading" ? "Đang đọc bài đã lưu…" : "Chưa có số liệu từ lịch sử trên trình duyệt.";
+    if (!item) byId("weekly-reason").textContent = "";
+  }
   const weeklyAction = byId("weekly-action");
   weeklyAction.href = item ? "./study.html?retry=1#notebook/" + encodeURIComponent(item.id) :
     week.writing || week.speaking ? "./practice.html?view=history" : primary.href;
@@ -171,7 +177,8 @@ function render() {
     byId("weekly-original").hidden = false;
     byId("weekly-original").textContent = editingEnding.ending;
   }
-  byId("today-history-status").hidden = historyAvailable;
+  byId("today-history-status").hidden = historyStatus !== "error";
+  byId("today-history-retry").hidden = historyStatus !== "error";
 }
 
 async function refresh(checkSession = false) {
@@ -195,10 +202,14 @@ async function refresh(checkSession = false) {
     const records = await readAttempts();
     if (id !== refreshId) return;
     attempts = records;
-    historyAvailable = true;
+    historyStatus = "ready";
+    const daily = dailyVocabulary();
+    if (!activeBudget(daily) && learning.profile?.dailyMinutes) {
+      selectBudget(daily, learning.profile.dailyMinutes, { attempts, notes: notebookEntries(), zone: learning.profile.zone });
+    }
   } catch {
     if (id !== refreshId) return;
-    historyAvailable = false;
+    historyStatus = "error";
   }
   render();
 }
@@ -226,8 +237,13 @@ byId("weekly-rewrite").onsubmit = async event => {
   finally { if (button) button.disabled = false; }
 };
 for (const button of document.querySelectorAll("[data-budget]")) button.onclick = () => {
-  selectBudget(dailyVocabulary(), Number(button.dataset.budget));
+  selectBudget(dailyVocabulary(), Number(button.dataset.budget), { attempts, notes: notebookEntries(), zone: learning.profile?.zone });
   render();
+};
+byId("today-history-retry").onclick = () => {
+  historyStatus = "loading";
+  render();
+  refresh();
 };
 window.addEventListener("learning-synced", () => refresh());
 render();

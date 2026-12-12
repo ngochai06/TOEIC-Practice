@@ -35,7 +35,8 @@ export function retryAnswer(root, mode, prompt, original, attachReview) {
     reviewer = attachReview(tutor, { mode, prompt, allowRetry: false, audio: () => audio, writing: () => text.value,
       onBusy(busy) { record.disabled = text.readOnly = busy; },
       async onReviewed(result) {
-        const attempt = { id, mode, prompt, savedAt: Date.now(), retryOriginal: original, ...result,
+        const { audio: originalAudio, ...originalDetails } = original;
+        const attempt = { id, mode, prompt, savedAt: Date.now(), retryOriginal: original.id ? originalDetails : original, ...result,
           ...(speaking ? { audio, duration } : { text: text.value }) };
         await saveAttempt(attempt);
         if (closed) return;

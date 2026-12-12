@@ -6,7 +6,7 @@ Phòng luyện Speaking & Writing có đồng hồ, ghi âm, lịch sử bài v�
 
 Trang **Hôm nay** mở buổi học theo lịch hoặc bản nháp Writing gần nhất. **Kho bài** tập hợp các bài luyện riêng. **Sổ lỗi** lưu câu đã luyện, đáp án và bài làm lại. Trong **Bài đã lưu**, mở lần làm mới hơn của cùng đề để xem các câu Writing đã sửa hoặc nghe nối tiếp hai bản Speaking. Khi đăng nhập, bản nháp Writing, sổ lỗi và bài Writing đã lưu đồng bộ qua SQLite. Dữ liệu cũ của tài khoản trên mỗi trình duyệt được chuyển lên khi mở app bằng tài khoản đó. Bản ghi âm và dữ liệu khách nằm trên thiết bị đã học. Nếu hai thiết bị sửa khác nhau cùng một bản nháp, phiên bản xung đột được giữ trong Bài đã lưu.
 
-Trang Hôm nay có buổi 5, 15 hoặc 30 phút và phần tổng kết 7 ngày. Trong Kho bài, chọn Thi thử trọn phần để làm 11 câu Speaking hoặc 8 câu Writing, xem câu hết giờ và lưu các câu Writing đã làm.
+Trang Hôm nay có buổi 5, 15 hoặc 30 phút và phần tổng kết 7 ngày. Buổi ngắn ưu tiên từ đến hạn và giải thích lựa chọn bài luyện. Trong Kho bài, chọn Thi thử trọn phần để làm 11 câu Speaking hoặc 8 câu Writing. Phiên thi dùng thời gian chuẩn bị/phản hồi của từng dạng, lưu điểm tiếp tục trên thiết bị và mở phần đối chiếu khi nộp xong. Kết quả được trình bày theo từng câu để tự đánh giá.
 
 Dùng Node.js 22.13 trở lên, khuyến nghị bản 24 LTS. Chạy `npm start` và mở địa chỉ được in ở terminal (mặc định <http://127.0.0.1:4174>). Lần chạy đầu tự tạo `data/toeic.sqlite`. Chạy `npm test` để kiểm tra API, kho dữ liệu và lộ trình hoặc `npm run build` để tạo Worker.
 
@@ -50,6 +50,7 @@ Compose mặc định chỉ mở cổng trên máy hiện tại. Khi triển kha
 1. Vào **Sổ luyện tập → Tài khoản và mục tiêu**. Tạo tài khoản hoặc đăng nhập bằng email và mật khẩu.
 2. Chọn A1–C1 hoặc làm 15 câu xếp lớp về từ vựng, ngữ pháp và đọc hiểu tình huống. Kết quả là gợi ý điểm bắt đầu trong ứng dụng.
 3. Chọn ngày thi và kỹ năng ưu tiên. Khi còn 31–75 ngày lúc lập kế hoạch, ứng dụng mặc định 20 mục/ngày. Có thể tự đặt 1–40 mục. Số mục thực tế phụ thuộc lượng từ phù hợp trong kho. Khi còn ít từ mới, danh sách ưu tiên ôn lại.
+   Bạn cũng có thể đặt điểm mục tiêu Speaking/Writing và thời lượng ưu tiên. Thời lượng ưu tiên là lựa chọn ban đầu của Hôm nay.
 4. Mở **Từ vựng hôm nay** để xem từ mới, từ đến hạn và từ từng làm sai. Danh sách ưu tiên các cụm dùng trong đề của ngày và tăng phần ôn lại khi gần thi. Nếu đổi trình độ giữa buổi, ứng dụng giữ tiến độ đã học và chọn lại các mục còn lại.
 5. Chọn **Ôn nhanh** để gõ lại tối đa 5 từ từ nghĩa tiếng Việt. Nhớ đúng ngay lần đầu sẽ hoàn thành mục tương ứng trong danh sách hôm nay. Từ sai hoặc đã xem đáp án xuất hiện lại trong lượt luyện và được hẹn ôn ngày mai.
 
@@ -71,7 +72,7 @@ Tạo khóa cho project cá nhân trên [Groq Console](https://console.groq.com/
 
 ### Dùng website đã triển khai
 
-Cấu hình biến môi trường runtime của Site TOEIC với tên `GROQ_API_KEY`, lưu giá trị dưới dạng **secret**, rồi triển khai lại phiên bản đã lưu để áp dụng. Nếu đang làm việc trong Codex, bạn có thể điền khóa vào tệp `.env` trên máy và yêu cầu Codex chuyển biến đó thành secret của Site rồi triển khai lại. Chỉ lưu khóa tại máy chủ hoặc trong tệp `.env` riêng.
+Cấu hình `GROQ_API_KEY` dưới dạng secret trên Railway. Có thể đặt `GROQ_HINT_MODEL` cho gợi ý ngắn. `AI_REQUESTS_PER_MINUTE` đặt ngân sách theo tiến trình, mặc định 60. `AI_REQUESTS_PER_ACCOUNT` mặc định 12 mỗi phút cho từng tài khoản Node đã xác thực. `AI_GUEST_REQUESTS_PER_MINUTE` mặc định 20 mỗi phút và dùng chung cho các lượt khách. Đặt `AI_LOG_USAGE=1` khi cần theo dõi tổng token theo loại yêu cầu. Chỉ lưu khóa tại máy chủ hoặc trong tệp `.env` riêng.
 
 ### Dùng gia sư
 
@@ -106,10 +107,37 @@ Cấu hình biến môi trường runtime của Site TOEIC với tên `GROQ_API_
 - **Luyện dịch câu** có 602 câu mặc định dùng được theo cả hai chiều Anh–Việt và Việt–Anh. Tự đối chiếu với bản dịch tham khảo rồi đánh dấu câu cần ôn.
 - **Điền cụm từ** dùng 682 câu ví dụ mặc định. Câu làm sai hoặc đã xem gợi ý hay đáp án được lưu trong mục **Ôn câu sai**. Trả lời đúng khi tự nhớ được cụm từ để bỏ câu khỏi danh sách.
 - **Nghe và nhại** có 602 câu mặc định, ba tốc độ và danh sách giọng tiếng Anh do trình duyệt cung cấp. Bài chép chính tả so khớp thứ tự từ và bỏ qua hoa thường, dấu câu. Có thể ghi âm giọng nhại và nghe lại trong phiên.
-- **Phòng luyện có bấm giờ** có 54 đề Speaking và 54 đề Writing. Speaking có ba dạng đọc thành tiếng, trả lời câu hỏi và nêu ý kiến. Writing có email 10 phút và bài luận 30 phút. Các đề mới có bài mẫu hoặc dàn ý để xem lại sau khi nộp.
+- **Phòng luyện có bấm giờ** hỗ trợ năm dạng Speaking và ba dạng Writing. Speaking cho phép tự chọn lúc bắt đầu nói trong bài luyện riêng. Writing có lưu nháp, viết luận theo đoạn và các mức sửa từ gia sư nếu provider trả đủ dữ liệu. Trong **Bài đã lưu**, có thể xóa từng đoạn ghi âm hoặc toàn bộ bản ghi của hồ sơ trên trình duyệt hiện tại.
 - **Đề mini TOEIC** có bốn bộ Speaking và bốn bộ Writing. Từng câu tự nộp khi hết giờ, sau đó có thể so với bài mẫu và tiêu chí tự kiểm tra khi kết thúc đề. Writing dùng thời lượng rút gọn. Bài làm và bản ghi đề mini được giữ trong lần mở trang hiện tại.
 
 Bài viết, bản ghi, bản chép lời và nhận xét đã lưu nằm trong IndexedDB của trình duyệt. Các chế độ luyện cũ dùng bộ nhớ trình duyệt riêng cho chế độ khách và từng tài khoản. Kế hoạch theo ngày thi, danh sách từ hôm nay và kết quả ôn của nhóm hôm nay đồng bộ qua SQLite khi đăng nhập. Đăng xuất để xem lại dữ liệu đã lưu khi học ở chế độ khách.
+
+## Kiểm thử và triển khai Railway
+
+Chạy `npm test`, `npm run build` và `docker compose config --quiet`. Bài trình duyệt là tùy chọn và dùng một SQLite trong bộ nhớ. Cài Playwright bằng `npm install --no-save --package-lock=false playwright`, cài Chromium với `npx playwright install chromium` hoặc đặt `TOEIC_CHROMIUM` tới Chrome/Edge đã cài. Sau khi dựng, chạy `node tests/browser-journey.mjs`. Đặt `TOEIC_SCREENSHOTS` tới thư mục đầu ra nếu cần ảnh. Kịch bản dùng micro tổng hợp và fixture AI. [Kết quả kiểm thử](docs/TEST_REPORT.md)
+
+Để thử ảnh Docker mà giữ môi trường đang dùng, chạy một dự án Compose riêng. Kịch bản khởi động lại dùng tài khoản và dữ liệu thử mà chính nó tạo.
+
+```powershell
+$env:TOEIC_PORT = '4393'
+$env:TOEIC_TEST_URL = 'http://127.0.0.1:4393'
+$env:TOEIC_TEST_DOCKER_PROJECT = 'toeic-qa-1212'
+$env:GROQ_API_KEY = ''
+$env:AZURE_SPEECH_KEY = ''
+docker compose --env-file .env.example -p toeic-qa-1212 up --build --wait
+node tests/docker-persistence.mjs
+node tests/browser-journey.mjs
+```
+
+Sau khi được duyệt, thử bản Docker trên staging bằng một bản sao dữ liệu phù hợp. Mount volume tại `/data`, giữ `DATABASE_PATH=/data/toeic.sqlite`, dùng `HOST=0.0.0.0` và `PORT` Railway chỉ định. Đặt `PUBLIC_ORIGIN` là URL HTTPS công khai, `COOKIE_SECURE=1` và các khóa Groq/Azure cần dùng. Cấu hình Healthcheck Path `/api/health`, chạy thử đăng nhập, lưu Writing, tải lại và xác nhận dữ liệu còn sau khi khởi động lại. Tạo snapshot volume trước khi triển khai bản đã xác minh. [Railway Healthchecks](https://docs.railway.com/deployments/healthchecks) · [Railway Volume Backups](https://docs.railway.com/volumes/backups)
+
+Để quay lui, chọn bản triển khai đã từng chạy thành công trong Railway và giữ volume hiện tại. Ba cột hồ sơ mới có thể tồn tại khi chạy mã cũ. Sau khi đã có người dùng xóa dữ liệu, bản quay lui phải duy trì cơ chế `learning_generation`; nếu cần quay về bản cũ hơn, đưa phần kiểm tra thế hệ này sang bản quay lui trước. Xác nhận lại sức khỏe, đăng nhập và lịch sử trước khi mở cho người học. Nếu phải phục hồi snapshot, xác nhận mốc dữ liệu trước vì bản khôi phục sẽ dùng trạng thái tại mốc đó. [Railway Deployment Rollback](https://docs.railway.com/deployments/deployment-actions)
+
+## Quản lý dữ liệu học
+
+Trong **Tài khoản → Dữ liệu học của tài khoản**, nhập mật khẩu và xác nhận để xóa dữ liệu học. Ứng dụng xóa tiến độ và bài đã lưu, giữ tài khoản đăng nhập và thu hồi các phiên ở thiết bị khác. Các thiết bị dọn dữ liệu cục bộ thuộc phiên cũ khi người học đăng nhập lại. Bản sao lưu Railway và dữ liệu từng gửi nhà cung cấp AI có vòng đời riêng. [Cơ chế xóa và đồng bộ](docs/ARCHITECTURE.md)
+
+[Kiểm toán sản phẩm](docs/PRODUCT_AUDIT.md) · [Kế hoạch còn lại](docs/IMPROVEMENT_PLAN.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Đánh giá AI](docs/AI_EVALUATION.md) · [Changelog](docs/CHANGELOG.md)
 
 ### Ảnh trong giao diện
 

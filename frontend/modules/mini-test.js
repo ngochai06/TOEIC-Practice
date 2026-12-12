@@ -1,14 +1,18 @@
-import { saveAttempt } from "../storage.js";
+import { readAttempts, saveAttempt } from "../storage.js";
 import { attachReview } from "./inline-coach.js";
 import { miniTests } from "../data/mini-tests.js";
+import { withFullTestTiming } from "../data/full-tests.js";
 import { formatClock, remainingSeconds } from "./clock.js";
-import { byId, element } from "./common.js";
+import { byId, element, read, storageKey } from "./common.js";
 import { captureAudio, microphoneAvailable, releaseMicrophone } from "./microphone.js";
 import { initPronunciation } from "./pronunciation.js";
 import { canSpeak, speakEnglish } from "./speech.js";
+import { renderExamHistory, storeExamSummary } from "./exam-history.js";
 
 const phaseLabels = {
   opening: "Chuẩn bị vào câu",
+  reading: "Đọc thông tin cho sẵn",
+  question: "Nghe câu hỏi",
   prepare: "Thời gian chuẩn bị",
   respond: "Thời gian trả lời",
   finishing: "Đang nộp câu",
@@ -21,16 +25,36 @@ export function initMiniTest() {
   const prompt = byId("mini-prompt");
   const writing = byId("mini-writing");
   const answer = byId("mini-answer");
+  const previous = byId("mini-previous");
   const next = byId("mini-next");
   const timer = byId("mini-timer");
   const note = byId("mini-note");
+  const history = byId("mini-exam-history");
   const canRecord = microphoneAvailable();
   let exam;
   let interval;
+  const preloadedImages = new Map();
+  const entryKey = id => "exam-checkpoint." + id;
+
+  function persistCheckpoint() {
+    if (!exam?.set.full) return;
+    const { id, round, answers, set, finished, finishedAt, pictureDeadline } = exam;
+    const active = !finished && round ? {
+      number: round.number, phase: round.phase, deadline: round.deadline,
+      text: set.mode === "writing" && round.phase !== "opening" ? answer.value : undefined
+    } : null;
+    try {
+      localStorage.setItem(storageKey(entryKey(set.id)), JSON.stringify({ id, finished, finishedAt, pictureDeadline, active,
+        answers: answers.map(a => a && ({ text: a.text, timedOut: a.timedOut, attempted: a.attempted, savedId: a.savedId, savedAt: a.savedAt })) }));
+    } catch {
+      byId(finished ? "mini-save-status" : "mini-note").textContent = "Trình duyệt chưa lưu được tiến độ đề. Hãy giữ trang đang mở.";
+    }
+  }
 
   picker.replaceChildren(...miniTests.map(test => new Option(test.label, test.id)));
 
   function renderSetup() {
+    renderExamHistory(history);
     const set = miniTests.find(test => test.id === picker.value);
     const duration = set.questions.reduce((total, task) => total + (task.prepare ?? 0) + task.respond, 0);
     const speaking = set.mode === "speaking";
@@ -40,7 +64,16 @@ export function initMiniTest() {
       : "11 câu · mô phỏng phần thi khoảng 20 phút. Đồng hồ đếm riêng thời gian chuẩn bị và trả lời từng câu.";
     byId("mini-record-choice").hidden = !speaking;
     record.disabled = !canRecord;
+    const checkpoint = set.full && read(entryKey(set.id), null);
+    byId("mini-start").textContent = checkpoint?.finished ? "Xem kết quả đã lưu" : checkpoint ? "Tiếp tục đề đã lưu" : "Bắt đầu làm đề";
     byId("mini-device-note").textContent = speaking && !canRecord ? "Bạn có thể làm đề nói bằng cách tự nói thành tiếng. Ghi âm cần micro và HTTPS hoặc localhost." : "";
+    if (byId("mini").hidden) return;
+    for (const task of set.questions) {
+      if (!task.photo || preloadedImages.has(task.photo.src)) continue;
+      const image = new Image();
+      image.src = task.photo.src;
+      preloadedImages.set(task.photo.src, image);
+    }
   }
 
   function renderRound() {
@@ -51,13 +84,15 @@ export function initMiniTest() {
     byId("mini-question-title").textContent = task.title;
     prompt.hidden = phase === "opening";
     byId("mini-phase").textContent = phaseLabels[phase];
-    byId("mini-clock").hidden = !["prepare", "respond"].includes(phase);
+    byId("mini-clock").hidden = !["reading", "prepare", "respond"].includes(phase);
     writing.hidden = speaking || phase === "opening";
     answer.disabled = phase !== "respond";
     byId("mini-speak-note").hidden = !speaking || phase !== "respond";
     byId("mini-speak-note").textContent = exam.round.capture?.recording ? "Đang ghi âm. Hãy trả lời thành tiếng." : "Hãy trả lời thành tiếng.";
-    byId("mini-skip-prep").hidden = phase !== "prepare";
+    byId("mini-detail-question").hidden = !task.question || phase === "reading";
+    byId("mini-skip-prep").hidden = phase !== "prepare" || exam.set.full;
     byId("mini-submit").hidden = phase !== "respond";
+    previous.hidden = exam.set.id !== "full-writing" || phase !== "respond" || exam.round.number < 2 || exam.round.number > 5;
     next.hidden = phase !== "between";
     next.textContent = last ? "Xem bài mẫu" : "Bắt đầu câu sau";
     byId("mini-finish").hidden = exam.set.full ? phase !== "respond" : phase !== "between" || last;
@@ -73,7 +108,10 @@ export function initMiniTest() {
     const photo = byId("mini-photo");
     photo.hidden = !task.photo;
     if (task.photo) {
-      photo.src = task.photo.src;
+      if (photo.getAttribute("src") !== task.photo.src) {
+        photo.removeAttribute("src");
+        photo.src = task.photo.src;
+      }
       photo.alt = task.photo.alt;
     }
     answer.value = "";
@@ -81,12 +119,13 @@ export function initMiniTest() {
 
   function tick() {
     const round = exam?.round;
-    if (!round || !["prepare", "respond"].includes(round.phase)) return;
+    if (!round || !["reading", "prepare", "respond"].includes(round.phase)) return;
     const left = remainingSeconds(round.deadline);
     const formatted = formatClock(left);
     if (timer.textContent !== formatted) timer.textContent = formatted;
     if (left > 0) return;
-    if (round.phase === "prepare") beginResponse(round, round.deadline);
+    if (round.phase === "reading") presentQuestion(round);
+    else if (round.phase === "prepare") beginResponse(round, round.deadline);
     else finishQuestion("Đã hết giờ. Câu đã được nộp.", true);
   }
 
@@ -111,15 +150,41 @@ export function initMiniTest() {
       }
     }
     renderRound();
-    if (exam.set.mode === "writing") answer.focus();
+    persistCheckpoint();
+    if (exam.set.mode === "writing" && !byId("mini").hidden) answer.focus();
     tick();
   }
 
-  async function advance() {
-    const number = exam.answers.length + 1;
+  function startPreparation(round) {
+    round.phase = "prepare";
+    round.deadline = Date.now() + round.task.prepare * 1000;
+    renderRound();
+    persistCheckpoint();
+    tick();
+  }
+
+  function presentQuestion(round) {
+    if (!round.task.repeat || !canSpeak()) return startPreparation(round);
+    round.phase = "question";
+    renderRound();
+    persistCheckpoint();
+    const text = round.task.question ?? round.task.text;
+    const spoken = new SpeechSynthesisUtterance(Array(round.task.repeat).fill(text).join(" ... "));
+    spoken.lang = "en-US";
+    const complete = () => {
+      clearTimeout(fallback);
+      if (exam?.round === round && round.phase === "question") startPreparation(round);
+    };
+    const fallback = setTimeout(() => { window.speechSynthesis.cancel(); complete(); }, 25000);
+    spoken.onend = spoken.onerror = complete;
+    window.speechSynthesis.speak(spoken);
+  }
+
+  async function advance(number = exam.answers.length + 1, checkpoint) {
     const round = { task: exam.set.questions[number - 1], number, phase: "opening" };
     exam.round = round;
     renderPrompt(round.task);
+    answer.value = checkpoint?.text ?? exam.answers[number - 1]?.text ?? "";
     renderRound();
     if (exam.useMic) {
       note.textContent = "Đang xin quyền dùng micro…";
@@ -134,17 +199,36 @@ export function initMiniTest() {
       }
     }
     interval = setInterval(tick, 100);
-    if (round.task.prepare) {
-      round.phase = "prepare";
-      round.deadline = Date.now() + round.task.prepare * 1000;
+    if (checkpoint?.phase === "respond") {
+      beginResponse(round, checkpoint.deadline - round.task.respond * 1000);
+    } else if ((checkpoint?.phase === "reading" || checkpoint?.phase === "prepare") && Number.isFinite(checkpoint.deadline)) {
+      Object.assign(round, { phase: checkpoint.phase, deadline: checkpoint.deadline });
       renderRound();
       tick();
-    } else beginResponse(round);
+    } else if (round.task.read && checkpoint?.phase !== "question") {
+      round.phase = "reading";
+      round.deadline = Date.now() + round.task.read * 1000;
+      renderRound();
+      persistCheckpoint();
+      tick();
+    } else if (round.task.prepare) presentQuestion(round);
+    else beginResponse(round);
   }
 
-  async function finishQuestion(message, timedOut = false, finishAll = false) {
+  async function saveAnswer(result, a, i) {
+    const task = result.set.questions[i];
+    a.savedId ??= crypto.randomUUID();
+    a.savedAt ??= Date.now();
+    await saveAttempt({ id: a.savedId, savedAt: a.savedAt, mode: result.set.mode,
+      ...(a.audio ? { audio: a.audio, transcript: a.transcript } : { text: a.text }),
+      ...(a.feedback ? { feedback: a.feedback, reviewDetails: a.reviewDetails } : {}),
+      prompt: { id: result.set.id + "-" + (i + 1), title: result.set.label + " · Câu " + (i + 1),
+        kind: task.kind, text: task.text, question: task.question, photo: task.photo, instruction: task.instruction, sample: task.sample } });
+  }
+
+  async function finishQuestion(message, timedOut = false, finishAll = false, nextNumber) {
     const round = exam?.round;
-    if (!round || !["opening", "prepare", "respond"].includes(round.phase)) return;
+    if (!round || !["opening", "reading", "question", "prepare", "respond"].includes(round.phase)) return;
     const text = round.phase === "respond" && exam.set.mode === "writing" ? answer.value.trim() : "";
     clearInterval(interval);
     round.phase = "finishing";
@@ -153,14 +237,37 @@ export function initMiniTest() {
     releaseMicrophone(round.stream);
     const audio = await round.audio;
     if (exam?.round !== round) return;
-    exam.answers.push({ text, timedOut, attempted: exam.set.mode === "speaking" && !audio?.size ? null : Boolean(text || audio?.size),
-      ...(audio?.size ? { audio, url: URL.createObjectURL(audio) } : {}) });
-    if (timedOut && exam.set.id === "full-writing" && round.number <= 5) {
-      while (exam.answers.length < 5) exam.answers.push({ text: "", attempted: false, timedOut: true });
-    }
+    const index = round.number - 1;
+    const existing = exam.answers[index];
+    const submission = { text, timedOut, attempted: exam.set.mode === "speaking" && !audio?.size ? null : Boolean(text || audio?.size),
+      ...(existing?.savedId ? { savedId: existing.savedId, savedAt: existing.savedAt } : {}),
+      ...(audio?.size ? { audio, url: URL.createObjectURL(audio) } : {}) };
+    exam.answers[index] = submission;
     if (exam.set.full) {
-      if (finishAll || exam.answers.length === exam.set.questions.length) showReview();
-      else await advance();
+      const pictures = exam.set.id === "full-writing" && round.number <= 5;
+      const exitPictures = pictures && (timedOut || finishAll || (nextNumber ?? round.number + 1) === 6);
+      if (timedOut && pictures) {
+        for (let i = 0; i < 5; i++) exam.answers[i] ??= { text: "", attempted: false, timedOut: true };
+      }
+      const upcoming = exitPictures ? 6 : nextNumber ?? round.number + 1;
+      const finishing = finishAll || upcoming > exam.set.questions.length;
+      // Commit the navigation checkpoint before waiting for an attempt write.
+      exam.finished = finishing;
+      if (!finishing) exam.round = { number: upcoming, phase: "opening" };
+      const items = [...(exitPictures ? exam.answers.slice(0, 5).entries() : [[index, pictures ? null : submission]])]
+        .filter(([, item]) => item?.text || item?.audio);
+      for (const [, item] of items) {
+        item.savedId ??= crypto.randomUUID();
+        item.savedAt ??= Date.now();
+      }
+      answer.value = "";
+      persistCheckpoint();
+      for (const [i, item] of items) {
+        try { await saveAnswer(exam, item, i); }
+        catch { exam.saveFailed = true; }
+      }
+      if (finishing) showReview();
+      else await advance(upcoming);
       return;
     }
     round.phase = "between";
@@ -172,32 +279,38 @@ export function initMiniTest() {
   function showReview() {
     const list = byId("mini-results");
     exam.finished = true;
+    exam.finishedAt ??= Date.now();
     byId("mini-run").hidden = true;
     byId("mini-review").hidden = false;
-    byId("mini-review-count").textContent = `Đã nộp ${exam.answers.length} / ${exam.set.questions.length} câu.`;
+    byId("mini-review-count").textContent = `Đã nộp ${exam.answers.filter(Boolean).length} / ${exam.set.questions.length} câu.`;
     const save = byId("mini-save-writing");
-    save.hidden = exam.set.mode !== "writing" || !exam.answers.some(a => a.text);
     save.disabled = false;
     const status = byId("mini-save-status");
-    status.textContent = "";
-    const result = exam;
-    async function saveWritingAnswer(a, i) {
-      const task = result.set.questions[i];
-      a.savedId ??= crypto.randomUUID();
-      a.savedAt ??= Date.now();
-      await saveAttempt({ id: a.savedId, savedAt: a.savedAt, mode: "writing", text: a.text,
-        ...(a.feedback ? { feedback: a.feedback } : {}),
-        prompt: { id: result.set.id + "-" + (i + 1), title: result.set.label + " · Câu " + (i + 1),
-          kind: "essay", question: task.text, photo: task.photo, instruction: task.instruction, sample: task.sample } });
+    status.textContent = exam.saveFailed ? "Một số câu chưa vào Bài đã lưu. Nếu còn nội dung, hãy bấm nút lưu để thử lại." : "";
+    if (exam.set.full) {
+      try {
+        storeExamSummary({ id: exam.id, testId: exam.set.id, finishedAt: exam.finishedAt, results: exam.set.questions.map((_, index) => {
+          const answer = exam.answers[index];
+          return { state: !answer ? "unsubmitted" : answer.attempted === null ? "unrecorded" : answer.attempted ? "answered" : "blank",
+            timedOut: Boolean(answer?.timedOut) };
+        }) });
+        persistCheckpoint();
+      } catch {
+        status.textContent = "Chưa lưu được tóm tắt phiên thi trên trình duyệt.";
+      }
     }
+    const result = exam;
+    save.hidden = !exam.answers.some(a => a?.text || a?.audio) || !exam.saveFailed && exam.set.mode === "speaking";
+    save.textContent = exam.set.mode === "writing" ? "Lưu các câu Writing" : "Thử lưu lại bản ghi";
     save.onclick = async () => {
       save.disabled = true;
       try {
         for (const [i, a] of result.answers.entries()) {
-          if (!a.text) continue;
-          await saveWritingAnswer(a, i);
+          if (!a?.text && !a?.audio) continue;
+          await saveAnswer(result, a, i);
         }
-        if (exam === result) status.textContent = "Đã lưu các câu đã viết vào Bài đã lưu.";
+        persistCheckpoint();
+        if (exam === result) status.textContent = "Đã chuyển các câu trả lời vào Bài đã lưu.";
       } catch {
         if (exam === result) { save.disabled = false; status.textContent = "Chưa lưu hết các câu. Bấm lưu để thử lại."; }
       }
@@ -268,10 +381,10 @@ export function initMiniTest() {
         const panel = element("section", undefined, "coach-panel");
         details.append(panel);
         submission.coach = attachReview(panel, { mode: result.set.mode, prompt: task,
-          writing: () => submission.text, audio: () => submission.audio,
+          writing: () => submission.text, audio: () => submission.audio, initial: { ...submission, id: submission.savedId },
           async onReviewed(notes) {
             Object.assign(submission, notes);
-            if (submission.savedId) await saveWritingAnswer(submission, index);
+            if (submission.savedId) await saveAnswer(result, submission, index);
           }
         });
       }
@@ -305,14 +418,34 @@ export function initMiniTest() {
   }
 
   picker.onchange = renderSetup;
-  byId("mini-start").onclick = () => {
+  byId("mini-start").onclick = async () => {
     if (exam) return;
-    const set = miniTests.find(test => test.id === picker.value);
-    exam = { set, answers: [], useMic: set.mode === "speaking" && canRecord && record.checked };
+    const set = withFullTestTiming(miniTests.find(test => test.id === picker.value));
+    const stored = set.full ? read(entryKey(set.id), null) : null;
+    const checkpoint = Array.isArray(stored?.answers) && stored.answers.length <= set.questions.length &&
+      (stored.finished || Number.isInteger(stored.active?.number) && stored.active.number >= 1 && stored.active.number <= set.questions.length) ? stored : null;
+    exam = { id: checkpoint?.id ?? crypto.randomUUID(), set, answers: checkpoint?.answers ?? [],
+      finishedAt: checkpoint?.finishedAt, pictureDeadline: checkpoint?.pictureDeadline,
+      useMic: set.mode === "speaking" && canRecord && record.checked };
     byId("mini-setup").hidden = true;
     byId("mini-run").hidden = false;
-    advance();
+    if (checkpoint?.answers.some(item => item?.savedId)) {
+      const active = exam;
+      const saved = await readAttempts().catch(() => []);
+      if (exam !== active) return;
+      for (const a of exam.answers) {
+        const item = a?.savedId && saved.find(item => item.id === a.savedId);
+        if (item?.audio?.size) Object.assign(a, { audio: item.audio, url: URL.createObjectURL(item.audio) });
+        if (item?.audioDeleted) a.audioDeleted = true;
+        if (item?.feedback) Object.assign(a, { feedback: item.feedback, reviewDetails: item.reviewDetails, transcript: item.transcript });
+        if (a?.savedId && !item) exam.saveFailed = true;
+      }
+    }
+    if (checkpoint?.finished) showReview();
+    else advance(checkpoint?.active?.number ?? exam.answers.length + 1, checkpoint?.active);
   };
+  answer.addEventListener("input", persistCheckpoint);
+  previous.onclick = () => finishQuestion("", false, false, exam.round.number - 1);
   byId("mini-skip-prep").onclick = () => { if (exam.round.phase === "prepare") beginResponse(exam.round); };
   byId("mini-submit").onclick = () => finishQuestion("Đã nộp câu.");
   next.onclick = () => {
@@ -327,17 +460,22 @@ export function initMiniTest() {
   byId("mini-restart").onclick = () => {
     stopPlayback();
     byId("mini-results").replaceChildren();
-    exam.answers.forEach(submission => {
+    exam.answers.filter(Boolean).forEach(submission => {
       submission.pronunciation?.reset();
       submission.coach?.dispose();
       if (submission.url) URL.revokeObjectURL(submission.url);
     });
+    if (exam.set.full) {
+      try { localStorage.removeItem(storageKey(entryKey(exam.set.id))); } catch { /* The saved attempts remain in history. */ }
+    }
     exam = undefined;
     byId("mini-review").hidden = true;
     byId("mini-setup").hidden = false;
+    renderSetup();
     picker.focus();
   };
   document.addEventListener("visibilitychange", tick);
+  window.addEventListener("learning-synced", () => renderExamHistory(history));
   renderSetup();
   return {
     selectSet(id) {
@@ -347,8 +485,9 @@ export function initMiniTest() {
       picker.value = id;
       renderSetup();
     },
-    leave() {
+    leave(pageClosing = false) {
       stopPlayback();
+      if (pageClosing && exam?.set.full) { persistCheckpoint(); return; }
       if (exam && !exam.finished) finishQuestion("Đã nộp câu khi bạn rời mục đề mini.", false, exam.set.full);
     }
   };

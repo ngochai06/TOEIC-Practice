@@ -1,7 +1,7 @@
 import { replaceVocabulary } from "../data/vocabulary.js";
 import { prompts } from "../prompts.js";
 import { initAccountSync } from "./account-sync.js";
-import { learning, learningRequest, loadLearning } from "./learning-client.js";
+import { generationKey, learning, learningRequest, loadLearning } from "./learning-client.js";
 import { initAccountMenu } from "./account.js";
 
 const home = document.getElementById("today-view");
@@ -70,6 +70,18 @@ if (home && (params.has("prompt") || ["practice", "history"].includes(params.get
 
   await Promise.all([catalog, restoreAccount()]);
   initAccountMenu();
+  if (learning.user) {
+    const { id, generation = 0 } = learning.user;
+    window.addEventListener("storage", event => {
+      if (event.key === generationKey(id) && Number(event.newValue) > generation) location.reload();
+    });
+  }
+  if (learning.cleanupPending) {
+    const notice = document.createElement("small");
+    notice.setAttribute("role", "status");
+    notice.textContent = "Đóng các tab TOEIC khác rồi tải lại để dọn bản lưu cũ trên máy này.";
+    document.querySelector(".account-navigation")?.append(notice);
+  }
   if (home) await import("./today.js");
   await initAccountSync(learning.user);
   if (!home && document.getElementById("study-mobile-select")) await import("./study.js");

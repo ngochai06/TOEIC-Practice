@@ -232,6 +232,7 @@
       <a class="study-link" href="#cloze">Luyện điền cụm từ →</a>
     </div>
     <div id="notebook-browse" hidden>
+      <label id="notebook-category-label" for="notebook-category" hidden>Nhóm lỗi</label><select id="notebook-category" hidden></select>
       <label for="notebook-select">Chọn mục để ôn</label><select id="notebook-select"></select>
       <div id="notebook-detail" class="notebook-context"></div>
       <button type="button" id="notebook-start" class="button primary">Làm lại</button>
@@ -277,6 +278,9 @@
           <label>Ngày dự định thi<input class="practice-input" id="account-exam" type="date" required></label>
           <label>Ưu tiên<select id="account-focus"><option value="both">Speaking và Writing</option><option value="speaking">Speaking</option><option value="writing">Writing</option></select></label>
           <label>Số mục từ mỗi ngày<input class="practice-input" id="account-target" type="number" min="1" max="40" placeholder="Tự đề xuất theo ngày thi"></label>
+          <label>Mục tiêu Speaking (0–200)<input class="practice-input" id="account-speaking-target" type="number" min="0" max="200"></label>
+          <label>Mục tiêu Writing (0–200)<input class="practice-input" id="account-writing-target" type="number" min="0" max="200"></label>
+          <label>Thời gian học mỗi ngày<select id="account-daily-minutes"><option value="">Chọn trên trang Hôm nay</option><option value="5">5 phút</option><option value="15">15 phút</option><option value="30">30 phút</option></select></label>
         </div>
         <div class="actions"><button class="button primary" type="submit">Lưu lộ trình</button><button class="button subtle" type="button" id="account-test">Chưa biết trình độ · Làm bài test</button></div>
       </form>
@@ -291,6 +295,16 @@
         <p class="practice-note">Nhóm hằng ngày có thể gồm từ mới và từ ôn. Nếu đã đánh dấu từ, nhóm đang học được giữ đến hết ngày khi bạn đổi mục tiêu.</p>
         <a class="button primary" href="#words/today">Mở từ vựng hôm nay</a>
       </div>
+      <details class="guide-block" id="account-data-controls">
+        <summary>Dữ liệu học của tài khoản</summary>
+        <form id="account-clear-learning">
+          <p>Xóa mục tiêu, tiến độ từ, bài lưu, bản nháp, kết quả thi thử và sổ lỗi của tài khoản. Các thiết bị khác sẽ đăng xuất và dọn bản lưu cũ khi đăng nhập lại.</p>
+          <label>Mật khẩu hiện tại<input class="practice-input" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label>
+          <div class="actions"><button class="button subtle" type="submit">Xóa dữ liệu học</button></div>
+          <p class="practice-note">Bản ghi trên trình duyệt này cũng bị xóa. Bạn vẫn có thể đăng nhập bằng tài khoản hiện tại.</p>
+          <p class="practice-note" id="account-clear-status" role="status"></p>
+        </form>
+      </details>
     </div>
     <p class="practice-note" id="account-message" role="status"></p>
   </article>
@@ -462,6 +476,10 @@
       <label id="mini-record-choice" class="mini-checkbox"><input type="checkbox" id="mini-record" checked> Ghi âm câu trả lời Speaking</label>
       <p class="practice-note" id="mini-device-note" role="status"></p>
       <button class="button primary" id="mini-start">Bắt đầu đề</button>
+      <section id="mini-exam-history" class="guide-block" hidden>
+        <h3>Lịch sử thi thử</h3>
+        <div></div>
+      </section>
     </div>
     <div id="mini-run" hidden>
       <p class="practice-count" id="mini-progress" aria-live="polite"></p>
@@ -479,6 +497,7 @@
       <div class="actions practice-pagination">
         <button class="button primary" id="mini-skip-prep" hidden>Bắt đầu trả lời</button>
         <button class="button primary" id="mini-submit" hidden>Nộp câu</button>
+        <button class="button subtle" id="mini-previous" type="button" hidden>Câu trước</button>
         <button class="button primary" id="mini-next" hidden>Bắt đầu câu sau</button>
         <button class="button subtle" id="mini-finish" hidden>Kết thúc đề và xem bài mẫu</button>
       </div>

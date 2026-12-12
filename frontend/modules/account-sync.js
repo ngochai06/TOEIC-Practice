@@ -1,8 +1,9 @@
 import { readAttempts, saveAttempt } from "../storage.js";
 import { prompts } from "../prompts.js";
 import { read, storageKey, watchRecords } from "./common.js";
-import { learningRequest } from "./learning-client.js";
+import { learningHeaders, learningRequest } from "./learning-client.js";
 import { notebookEntries } from "./notebook-data.js";
+import { storeExamSummary } from "./exam-history.js";
 
 export async function initAccountSync(user) {
   if (!user) return;
@@ -28,6 +29,7 @@ export async function initAccountSync(user) {
 
   async function apply({ kind, key, payload }) {
     if (kind === "attempt") await saveAttempt(payload, false);
+    if (kind === "exam" && payload) storeExamSummary(payload, false);
     if (kind === "note") {
       const list = read("notebook", []).filter(entry => entry.id !== key);
       localStorage.setItem(storageKey("notebook"), JSON.stringify([payload, ...list].sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0))));
@@ -48,7 +50,7 @@ export async function initAccountSync(user) {
       const item = JSON.parse(raw);
       const { kind, key, payload } = item;
       const result = await learningRequest(route, "PUT", { ...item, base: version(kind, key) });
-      if (result.conflict && !result.alreadySaved && kind === "draft" && payload?.text?.trim() && payload.text !== result.payload?.text) {
+      if (result.conflict && !result.alreadySaved && !result.superseded && kind === "draft" && payload?.text?.trim() && payload.text !== result.payload?.text) {
         const prompt = prompts.writing.find(p => p.id === key) ?? { id: key, title: key };
         const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload.text));
         const copyId = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -94,7 +96,11 @@ export async function initAccountSync(user) {
         notice.textContent = pendingKeys().length ? "Chờ đồng bộ" : backedUp ? "Đã đồng bộ · bản sao trong Bài đã lưu" : "Đã đồng bộ";
         if (pendingKeys().length) timer = setTimeout(sync, 350);
         window.dispatchEvent(new Event("learning-synced"));
-      } catch {
+      } catch (error) {
+        if (error.status === 401 || error.status === 409) {
+          notice.textContent = "Phiên học đã thay đổi · tải lại để đồng bộ";
+          return;
+        }
         notice.textContent = navigator.onLine ? "Chưa đồng bộ · thử lại sau" : "Đã lưu trên máy · chờ mạng";
         timer = setTimeout(sync, 30000);
       }
@@ -104,6 +110,12 @@ export async function initAccountSync(user) {
 
   watchRecords(queue);
   try {
+    if (!read("sync-exam-history", false)) {
+      // Older tabs may have advanced their cursor past an unknown exam record.
+      for (const key of Object.keys(localStorage).filter(key => key.startsWith(storageKey("revision.exam.")))) localStorage.removeItem(key);
+      localStorage.removeItem(storageKey("sync-cursor"));
+      localStorage.setItem(storageKey("sync-exam-history"), "true");
+    }
     if (!read("sync-imported", false)) {
       for (const k of Object.keys(localStorage).filter(k => k.startsWith(storageKey("writing-draft.")))) {
         const draft = JSON.parse(localStorage.getItem(k));
@@ -117,11 +129,14 @@ export async function initAccountSync(user) {
   window.addEventListener("online", sync);
   window.addEventListener("pagehide", () => {
     // A last keystroke can arrive after visibilitychange. Persisted changes are retried on the next visit.
-    for (const slot of pendingKeys()) {
+    const pending = pendingKeys();
+    const hasAttempts = pending.some(key => key.startsWith(prefix + "attempt."));
+    for (const slot of pending) {
       const item = JSON.parse(localStorage.getItem(slot));
+      if (!item || hasAttempts && item.kind === "draft" && item.payload === null) continue;
       const body = JSON.stringify({ ...item, base: version(item.kind, item.key) });
       if (new Blob([body]).size < 60000)
-        fetch("./api/learning/" + route, { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" }, body }).catch(() => {});
+        fetch("./api/learning/" + route, { method: "PUT", keepalive: true, headers: learningHeaders(item), body }).catch(() => {});
     }
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden || pendingKeys().length) sync(); });

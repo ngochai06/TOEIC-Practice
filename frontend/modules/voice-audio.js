@@ -98,11 +98,15 @@ export function analyzeVoice(samples) {
   const firstActive = energies.findIndex(energy => energy > gate);
   const lastActive = energies.findLastIndex(energy => energy > gate);
   const pauses = [];
+  const pauseSegments = [];
   let pause = 0;
   for (let index = firstActive; index <= lastActive; index++) {
     if (energies[index] <= gate) pause++;
     else {
-      if (pause * frameTime >= 0.35) pauses.push(pause * frameTime);
+      if (pause * frameTime >= 0.35) {
+        pauses.push(pause * frameTime);
+        pauseSegments.push({ start: (index - pause) * frameTime, end: index * frameTime });
+      }
       pause = 0;
     }
   }
@@ -117,6 +121,7 @@ export function analyzeVoice(samples) {
     contour: relativePitch.slice(firstActive, lastActive + 1),
     range: percentile(values, 0.9) - percentile(values, 0.1),
     ending: change === null ? null : change > 1.2 ? "rising" : change < -1.2 ? "falling" : "level",
-    pauses
+    pauses,
+    pauseSegments
   };
 }

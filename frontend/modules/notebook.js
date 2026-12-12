@@ -1,8 +1,9 @@
 import { byId, element } from "./common.js";
-import { addWritingCorrection, matchesNotebookAnswer, notebookEntries, notebookPractice, resolveNotebookEntry } from "./notebook-data.js";
+import { addWritingCorrection, matchesNotebookAnswer, mistakeCategories, notebookCategory, notebookEntries, notebookPractice, resolveNotebookEntry } from "./notebook-data.js";
 
 export function initNotebook() {
   const select = byId("notebook-select");
+  const category = byId("notebook-category");
   const browse = byId("notebook-browse");
   const detail = byId("notebook-detail");
   const start = byId("notebook-start");
@@ -16,7 +17,8 @@ export function initNotebook() {
     const entry = notebookEntries().find(item => item.id === select.value);
     if (!entry) return;
     selected = entry;
-    const meta = element("p", [entry.source, entry.context].filter(Boolean).join(" · "), "practice-note");
+    const meta = element("p", [entry.source, entry.context, mistakeCategories[notebookCategory(entry)],
+      entry.occurrences?.length > 1 ? `${entry.occurrences.length} lần gặp` : ""].filter(Boolean).join(" · "), "practice-note");
     const question = element("p", entry.question, "notebook-question");
     question.lang = entry.lang;
     const answers = element("dl", undefined, "notebook-answers");
@@ -41,7 +43,14 @@ export function initNotebook() {
   }
 
   function refresh(requested) {
-    const list = notebookEntries();
+    const all = notebookEntries();
+    const groups = new Set(all.map(notebookCategory).filter(Boolean));
+    const filter = category.value;
+    category.replaceChildren(new Option("Tất cả nhóm", ""), ...[...groups].sort((a, b) =>
+      mistakeCategories[a].localeCompare(mistakeCategories[b], "vi")).map(group => new Option(mistakeCategories[group], group)));
+    category.hidden = byId("notebook-category-label").hidden = !groups.size;
+    if (groups.has(filter) && (!requested || all.some(entry => entry.id === requested && notebookCategory(entry) === filter))) category.value = filter;
+    const list = category.value ? all.filter(entry => notebookCategory(entry) === category.value) : all;
     const pending = list.filter(entry => !entry.resolved);
     const resolved = list.filter(entry => entry.resolved);
     byId("notebook-count").textContent = list.length ? `${pending.length} cần luyện · ${resolved.length} đã sửa đúng` : "Sổ lỗi của bạn đang trống.";
@@ -64,6 +73,7 @@ export function initNotebook() {
   }
 
   select.onchange = () => { feedback.textContent = ""; showDetail(); };
+  category.onchange = () => refresh();
   start.onclick = () => {
     exercise = notebookPractice(selected);
     browse.hidden = true;

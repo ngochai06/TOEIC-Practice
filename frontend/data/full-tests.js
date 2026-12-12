@@ -1,5 +1,25 @@
 const desk = { src: "./assets/study-desk.jpg", alt: "Tai nghe, hai tấm thẻ và một quyển sổ trên mặt bàn." };
 
+const speakingPreparation = [45, 45, 45, 45, 3, 3, 3, 3, 3, 3, 45];
+const speakingResponse = [45, 45, 30, 30, 15, 15, 30, 15, 15, 30, 60];
+const writingResponse = [480, 480, 480, 480, 480, 600, 600, 1800];
+export const fullTestKinds = {
+  "full-speaking": ["aloud", "aloud", "picture", "picture", "quick", "quick", "quick", "information", "information", "information", "opinion"],
+  "full-writing": ["picture", "picture", "picture", "picture", "picture", "email", "email", "essay"]
+};
+
+// Timing is applied when a test opens so existing SQLite catalogs get the current rules.
+export function withFullTestTiming(set) {
+  if (set.id === "full-speaking" && set.questions.length === speakingPreparation.length) {
+    return { ...set, full: true, questions: set.questions.map((task, i) => ({ ...task, kind: fullTestKinds[set.id][i], prepare: speakingPreparation[i],
+      respond: speakingResponse[i], read: i === 7 ? 45 : 0, repeat: i === 9 ? 2 : i >= 4 && i <= 9 ? 1 : 0 })) };
+  }
+  if (set.id === "full-writing" && set.questions.length === writingResponse.length) {
+    return { ...set, full: true, questions: set.questions.map((task, i) => ({ ...task, kind: fullTestKinds[set.id][i], respond: writingResponse[i] })) };
+  }
+  return set;
+}
+
 export function fullTests(minis) {
   const [s, w, sb, wb] = minis.map(set => set.questions);
   const question = (text, sample, respond) => ({ ...s[2], title: "Trả lời câu hỏi", text, sample, prepare: 3, respond });

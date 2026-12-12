@@ -45,7 +45,8 @@ function validate(catalog) {
     if (entries[mode].some(row => !identifier(row.id) || !text(row.title, 160) || !text(row.instruction) ||
       !Object.hasOwn(practiceFormats[mode], promptKind(mode, row)) ||
       (row.themeId != null && !identifier(row.themeId)) || (row.level != null && !levels.includes(row.level)) ||
-      (promptKind(mode, row) === "email" ? !text(row.sender) || !text(row.subject) || !text(row.message) : !text(row.question)) ||
+      (promptKind(mode, row) === "email" ? !text(row.sender) || !text(row.subject) || !text(row.message) :
+        promptKind(mode, row) === "picture" ? !/^\.\/assets\/[a-z0-9-]+\.jpg$/.test(row.photo?.src) || !text(row.photo?.alt) : !text(row.question)) ||
       (row.terms != null && (!Array.isArray(row.terms) || row.terms.some(term => !terms.has(term)))))) {
       throw new Error(`Một đề ${mode} thiếu nội dung, dạng bài hoặc từ gợi ý hợp lệ.`);
     }

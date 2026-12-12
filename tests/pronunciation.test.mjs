@@ -26,9 +26,24 @@ test("voice contour detects pitch direction, pauses and insufficient signal", ()
   assert.equal(result.ending, "rising");
   assert.equal(result.pauses.length, 1);
   assert.ok(result.pauses[0] > 0.36 && result.pauses[0] < 0.51);
+  const [pause] = result.pauseSegments;
+  assert.ok(Math.abs(pause.start - 0.8) < 0.06 && Math.abs(pause.end - 1.25) < 0.06);
   assert.ok(result.contour.some(point => point === null));
   assert.ok(result.range > 3);
   assert.equal(analyzeVoice(tone(0.8, 230, 130)).ending, "falling");
+});
+
+test("word speed requires timestamps supported by the actual recording", async () => {
+  const words = "We can meet on Friday afternoon".split(" ").map((Word, index) => ({ Word, Offset: 1000000 + index * 6000000, Duration: 4500000 }));
+  const score = async Words => (await handleApi(request(recordingWav(tone(4, 180))), env, async () => Response.json({
+    RecognitionStatus: "Success", NBest: [{ AccuracyScore: 83, Words }]
+  }))).json();
+  const valid = await score(words);
+  assert.equal(valid.wordsPerMinute, 104);
+  assert.equal(valid.words[0].duration, 0.45);
+  const truncated = await score(words.map((word, index) => index ? word : { ...word, Duration: 99000000 }));
+  assert.equal(truncated.wordsPerMinute, undefined);
+  assert.equal(truncated.words[0].duration, undefined);
 });
 
 test("pronunciation assessment sends valid scripted audio and returns separate scores and word feedback", async () => {

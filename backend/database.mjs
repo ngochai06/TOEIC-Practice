@@ -58,8 +58,17 @@ export function openDatabase(filename = process.env.DATABASE_PATH || "./data/toe
   `);
   db.exec("BEGIN IMMEDIATE");
   try {
+    if (!db.prepare("PRAGMA table_info(users)").all().some(column => column.name === "learning_generation")) {
+      db.exec("ALTER TABLE users ADD COLUMN learning_generation INTEGER NOT NULL DEFAULT 0 CHECK (learning_generation >= 0)");
+    }
     if (!db.prepare("PRAGMA table_info(study_words)").all().some(column => column.name === "reason")) {
       db.exec("ALTER TABLE study_words ADD COLUMN reason TEXT");
+    }
+    const columns = new Set(db.prepare("PRAGMA table_info(profiles)").all().map(column => column.name));
+    for (const [name, constraint] of Object.entries({
+      speaking_target: "BETWEEN 0 AND 200", writing_target: "BETWEEN 0 AND 200", daily_minutes: "IN (5, 15, 30)"
+    })) {
+      if (!columns.has(name)) db.exec(`ALTER TABLE profiles ADD COLUMN ${name} INTEGER CHECK (${name} ${constraint})`);
     }
     db.exec("COMMIT");
   } catch (error) {

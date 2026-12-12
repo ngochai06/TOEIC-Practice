@@ -70,7 +70,7 @@ test("every prompt has a resolvable format and task-appropriate time", () => {
     for (const prompt of pool) {
       const timing = practiceFormats[mode][promptKind(mode, prompt)];
       assert.ok(timing?.respond > 0);
-      if (mode === "speaking") assert.ok(timing.prepare > 0 && prompt.question);
+      if (mode === "speaking") assert.ok(timing.prepare > 0 && (prompt.question || prompt.photo));
       if (promptKind(mode, prompt) === "email") assert.ok(prompt.sender && prompt.subject && prompt.message);
     }
   }
@@ -159,7 +159,10 @@ test("hint, review and multi-turn chat retain task context", async () => {
   }
 });
 test("recorded audio reaches the transcription adapter and quota errors are surfaced", async () => {
-  const req = new Request("https://practice.test/api/transcribe", { method:"POST", body:new Blob(["sample"], { type:"audio/webm;codecs=opus" }) });
+  const audioRequest = bytes => new Request("https://practice.test/api/transcribe", { method:"POST", body:new Blob([bytes], { type:"audio/webm;codecs=opus" }) });
+  const invalid = await handleApi(audioRequest("sample"), key, async () => assert.fail("Invalid audio reached provider"));
+  assert.equal(invalid.status, 415);
+  const req = audioRequest(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x00, 0x00]));
   const result = await handleApi(req, key, async (url, init) => {
     assert.equal(url, "https://api.groq.com/openai/v1/audio/transcriptions");
     assert.equal(init.body.get("model"), "whisper-large-v3-turbo");

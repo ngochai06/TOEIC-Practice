@@ -76,6 +76,7 @@ test("a saved writing error keeps the learner's sentence and tests the form in a
   assert.equal(entry.submitted, "Please confirmation the revised time.");
   assert.equal(entry.expected, "Please confirm the revised time.");
   assert.equal(entry.context, "Meeting time");
+  assert.equal(entry.category, "word-form");
   const review = notebookPractice(entry);
   assert.ok(review.isNew);
   assert.equal(review.answer, "confirmation");

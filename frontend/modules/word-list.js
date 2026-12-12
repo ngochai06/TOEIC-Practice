@@ -1,6 +1,6 @@
 import { practiceUrl, scheduledTask } from "./today-session.js";
 import { activeBudget, budgetPractice } from "./session-budget.js";
-import { byId, element, save } from "./common.js";
+import { byId, element, read, save } from "./common.js";
 import { groups, subjectDecks } from "../data/vocabulary.js";
 import { dailySession } from "../data/guided-lessons.js";
 import { completedDailyTerms, dailyVocabulary, dailyVocabularyKey } from "./daily-vocabulary.js";
@@ -10,9 +10,12 @@ import { canSpeak, speakEnglish } from "./speech.js";
 import { filterVocabulary, learnedTerms, saveCardRating, scheduleFirstReview, setLearned } from "./vocabulary-progress.js";
 import { learning, refreshPlan, updateDailyWord } from "./learning-client.js";
 import { initDailyGames } from "./daily-games.js";
+import { vocabularyUsage } from "../data/vocabulary-usage.js";
 
 const deckOrder = new Map([...subjectDecks, ...groups].map((deck, index) => [deck.id, index]));
 const reasons = { missed: "Ôn từ từng làm sai", due: "Đến hạn ôn", new: "Từ mới" };
+const reviewDate = new Intl.DateTimeFormat("vi-VN", { timeZone: "UTC", dateStyle: "medium" });
+const deviceDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" });
 
 export function initWordList(openFlashcards, openDailyFlashcards, engine) {
   const deck = byId("word-list-deck");
@@ -32,6 +35,7 @@ export function initWordList(openFlashcards, openDailyFlashcards, engine) {
   let daily;
   let doneToday;
   let lastSpoken;
+  let deviceReviews;
 
   fillDeckSelect(deck);
   level.replaceChildren(new Option("Tất cả cấp độ", "all"), ...levels.map(band => new Option(band, band)));
@@ -121,6 +125,13 @@ export function initWordList(openFlashcards, openDailyFlashcards, engine) {
     const ipa = element("span", `/${item.ipa}/`);
     ipa.className = "word-ipa";
     word.append(term, ipa, element("p", item.meaning));
+    const scheduled = learning.reviewSchedule.get(item.term);
+    const device = deviceReviews[item.term];
+    const next = scheduled?.nextReview ? Date.parse(scheduled.nextReview + "T00:00:00Z") : device?.due;
+    if (Number.isFinite(next)) {
+      const format = scheduled ? reviewDate : deviceDate;
+      word.append(element("small", `Bậc ôn ${scheduled?.stage ?? device?.stage ?? 0}/4 · Ôn lại ${format.format(next)}`, "practice-note"));
+    }
     const todayMode = mode.value === "today";
     const status = reasons[item.reason] ?? (item.review ? "Ôn lại" : "Từ hôm nay");
     const label = element("small", todayMode ? `${item.level} · ${status}` : item.level);
@@ -138,6 +149,16 @@ export function initWordList(openFlashcards, openDailyFlashcards, engine) {
     example.append(sentence);
     if (item.exampleVi) example.append(element("p", item.exampleVi));
     example.className = "word-list-example";
+    const usage = vocabularyUsage.get(item.term);
+    if (usage) {
+      const [role, definition, phrases, caution] = usage;
+      const details = element("details", undefined, "translation-hint");
+      const english = element("p", definition);
+      const collocations = element("p", phrases.join(" · "));
+      english.lang = collocations.lang = "en";
+      details.append(element("summary", "Cách dùng"), element("small", role, "practice-note"), english, collocations, element("p", caution));
+      example.append(details);
+    }
 
     const actions = element("div");
     actions.className = "actions word-list-actions";
@@ -203,6 +224,7 @@ export function initWordList(openFlashcards, openDailyFlashcards, engine) {
 
   function render() {
     daily = dailyVocabulary();
+    deviceReviews = read("cards", {}) ?? {};
     doneToday = loadToday();
     known = learnedTerms();
     const todayMode = mode.value === "today";
@@ -247,7 +269,8 @@ export function initWordList(openFlashcards, openDailyFlashcards, engine) {
       catch (error) { note.textContent = error.message; return; }
       finally { dailyOpen.disabled = false; }
     }
-    openToday();
+    if (location.hash === "#words/today") openToday();
+    else location.hash = "words/today";
   };
   review.onclick = () => openFlashcards({ deck: deck.value, search: search.value, level: level.value });
   byId("daily-flashcards").onclick = openDailyFlashcards;
@@ -255,6 +278,13 @@ export function initWordList(openFlashcards, openDailyFlashcards, engine) {
   return {
     refresh: render,
     openToday,
+    openCatalog() {
+      if (mode.value === "today") {
+        games.close();
+        mode.value = "all";
+      }
+      render();
+    },
     openBudget() { openToday(); games.openBudget(); },
     openQuick() {
       openToday();

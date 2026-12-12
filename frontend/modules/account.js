@@ -3,7 +3,6 @@ import { byId, element } from "./common.js";
 import { learning, learningRequest, refreshPlan } from "./learning-client.js";
 
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
 const displayDate = new Intl.DateTimeFormat("vi-VN", { timeZone: "UTC", day: "numeric", month: "numeric", year: "numeric" });
 
 export function initAccountMenu() {
@@ -70,6 +69,9 @@ export function initAccount() {
   const level = byId("account-level");
   const exam = byId("account-exam");
   const target = byId("account-target");
+  const speakingTarget = byId("account-speaking-target");
+  const writingTarget = byId("account-writing-target");
+  const dailyMinutes = byId("account-daily-minutes");
   const focus = byId("account-focus");
   const message = byId("account-message");
   const test = byId("account-test");
@@ -100,13 +102,42 @@ export function initAccount() {
   };
   if (!learning.user) return;
 
+  const clearLearning = byId("account-clear-learning");
+  const clearStatus = byId("account-clear-status");
+  try {
+    if (sessionStorage.getItem("toeic.learning-cleared") === learning.user.id) {
+      sessionStorage.removeItem("toeic.learning-cleared");
+      message.textContent = "Đã xóa dữ liệu học. Bạn có thể đặt mục tiêu mới.";
+    }
+  } catch { /* This status is optional in browsers with restricted storage. */ }
+  clearLearning.onsubmit = async event => {
+    event.preventDefault();
+    if (!window.confirm("Xóa vĩnh viễn dữ liệu học của tài khoản này và đăng xuất các thiết bị khác?")) return;
+    const submit = event.submitter;
+    submit.disabled = true;
+    clearStatus.textContent = "Đang xóa dữ liệu học…";
+    try {
+      await learningRequest("data", "DELETE", { password: new FormData(clearLearning).get("password") });
+      try { sessionStorage.setItem("toeic.learning-cleared", learning.user.id); } catch { /* The new session is already active. */ }
+      location.reload();
+    } catch (error) {
+      clearStatus.textContent = error.message;
+      submit.disabled = false;
+    }
+  };
+
   level.replaceChildren(new Option("Chọn trình độ", ""), ...levels.map(value => new Option(`${value} · ${levelLabels[value]}`, value)));
+  const profileZone = learning.profile?.zone ?? zone;
+  const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: profileZone, year: "numeric", month: "2-digit", day: "2-digit" });
   const parts = Object.fromEntries(localDate.formatToParts(Date.now()).map(part => [part.type, part.value]));
   exam.min = `${parts.year}-${parts.month}-${parts.day}`;
   if (learning.profile) {
     level.value = learning.profile.level;
     exam.value = learning.profile.examDate;
     target.value = learning.profile.target ?? "";
+    speakingTarget.value = learning.profile.speakingTarget ?? "";
+    writingTarget.value = learning.profile.writingTarget ?? "";
+    dailyMinutes.value = learning.profile.dailyMinutes ?? "";
     focus.value = learning.profile.focus;
   } else if (learning.placement) level.value = learning.placement;
 
@@ -139,7 +170,9 @@ export function initAccount() {
     event.preventDefault();
     run(profile, async () => {
       const result = await learningRequest("profile", "PUT", {
-        level: level.value, examDate: exam.value, focus: focus.value, zone, target: target.value ? Number(target.value) : null
+        level: level.value, examDate: exam.value, focus: focus.value, zone: profileZone, target: target.value ? Number(target.value) : null,
+        speakingTarget: speakingTarget.value ? Number(speakingTarget.value) : null, writingTarget: writingTarget.value ? Number(writingTarget.value) : null,
+        dailyMinutes: dailyMinutes.value ? Number(dailyMinutes.value) : null
       });
       learning.profile = result.profile;
       await refreshPlan();

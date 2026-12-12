@@ -49,7 +49,7 @@ test("changing a profile replans today's unfinished words while preserving compl
   const db = openDatabase(":memory:");
   try {
     const id = "profile-update";
-    db.prepare("INSERT INTO users VALUES (?, ?, ?, ?)").run(id, "update@example.test", "", "");
+    db.prepare("INSERT INTO users (id, email, salt, password_hash) VALUES (?, ?, ?, ?)").run(id, "update@example.test", "", "");
     const initial = { level: "C1", focus: "writing", examDate: "2027-01-20", zone: "Asia/Ho_Chi_Minh", target: 5 };
     const time = Date.parse("2026-12-07T18:00:00Z");
     const get = profile => todayPlan(db, id, profile, time);
@@ -134,7 +134,7 @@ test("a successful scheduled review resolves its due recall while keeping future
   const db = openDatabase(":memory:");
   try {
     const id = "learner";
-    db.prepare("INSERT INTO users VALUES (?, ?, ?, ?)").run(id, "sample@example.test", "", "");
+    db.prepare("INSERT INTO users (id, email, salt, password_hash) VALUES (?, ?, ?, ?)").run(id, "sample@example.test", "", "");
     const profile = saveProfile(db, id, { level: "A1", examDate: "2027-01-20", zone: "UTC", focus: "both", target: 4 }, day);
     const at = date => Date.parse(date + "T12:00:00Z");
     const [a, b] = todayPlan(db, id, profile, at(day)).assignments;

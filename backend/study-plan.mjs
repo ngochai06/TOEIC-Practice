@@ -25,7 +25,8 @@ const addDays = (day, days) => new Date(Date.parse(day) + days * dayMs).toISOStr
 export const recommendedTarget = days => days <= 30 ? 24 : days <= 75 ? 20 : 14;
 
 export function profileFor(db, id) {
-  return db.prepare(`SELECT level, exam_date AS examDate, start_date AS startDate, zone, target, focus
+  return db.prepare(`SELECT level, exam_date AS examDate, start_date AS startDate, zone, target, focus,
+    speaking_target AS speakingTarget, writing_target AS writingTarget, daily_minutes AS dailyMinutes
     FROM profiles WHERE user_id = ?`).get(id) ?? null;
 }
 
@@ -33,10 +34,15 @@ export function saveProfile(db, id, profile, date) {
   db.exec("BEGIN IMMEDIATE");
   try {
     const previous = profileFor(db, id);
-    db.prepare(`INSERT INTO profiles (user_id, level, exam_date, start_date, zone, target, focus) VALUES (?, ?, ?, ?, ?, ?, ?)
+    db.prepare(`INSERT INTO profiles (user_id, level, exam_date, start_date, zone, target, focus, speaking_target, writing_target, daily_minutes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET level=excluded.level, exam_date=excluded.exam_date,
-      zone=excluded.zone, target=excluded.target, focus=excluded.focus`)
-      .run(id, profile.level, profile.examDate, date, profile.zone, profile.target, profile.focus);
+      zone=excluded.zone, target=excluded.target, focus=excluded.focus, speaking_target=excluded.speaking_target,
+      writing_target=excluded.writing_target, daily_minutes=excluded.daily_minutes`)
+      .run(id, profile.level, profile.examDate, date, profile.zone, profile.target, profile.focus,
+        profile.speakingTarget === undefined ? previous?.speakingTarget ?? null : profile.speakingTarget,
+        profile.writingTarget === undefined ? previous?.writingTarget ?? null : profile.writingTarget,
+        profile.dailyMinutes === undefined ? previous?.dailyMinutes ?? null : profile.dailyMinutes);
     const saved = profileFor(db, id);
     const changed = previous && ["level", "examDate", "zone", "target", "focus"].some(field => previous[field] !== saved[field]);
     if (changed && db.prepare("SELECT 1 FROM study_days WHERE user_id = ? AND day = ?").get(id, date)) {
