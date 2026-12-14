@@ -1,9 +1,11 @@
+import { initNavigation } from "./navigation.js";
 import { replaceVocabulary } from "../data/vocabulary.js";
 import { prompts } from "../prompts.js";
 import { initAccountSync } from "./account-sync.js";
 import { generationKey, learning, learningRequest, loadLearning } from "./learning-client.js";
 import { initAccountMenu } from "./account.js";
 
+initNavigation();
 const home = document.getElementById("today-view");
 const params = new URLSearchParams(location.search);
 

@@ -1,3 +1,4 @@
+import { markSection } from "./modules/navigation.js";
 import { attachHint, attachReview } from "./modules/inline-coach.js";
 import { activeBudget } from "./modules/session-budget.js";
 import { dailyVocabulary } from "./modules/daily-vocabulary.js";
@@ -117,6 +118,7 @@ function phaseDuration(state) {
 }
 
 function updatePracticeRoute({ resume = false, view } = {}) {
+  markSection(view === "history" ? "history" : mode);
   const url = new URL(location.href);
   url.searchParams.set("prompt", selectedPrompt.id);
   for (const key of ["mode", "start", "resume", "view"]) url.searchParams.delete(key);

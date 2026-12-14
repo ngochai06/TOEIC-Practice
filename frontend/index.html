@@ -8,37 +8,63 @@
   <title>Hôm nay · TOEIC Practice Room</title>
   <link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./study.css">
   <link rel="stylesheet" href="./today.css">
+  <link rel="stylesheet" href="./shell.css">
   <script type="module" src="./modules/start.js"></script>
 </head>
 <body>
   <a href="#today-view" class="skip-link">Đến nội dung chính</a>
   <header class="topbar"><div class="topbar-inner">
     <a class="brand" href="./" aria-label="Practice Room · Hôm nay"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Practice Room<span class="brand-subtitle">TOEIC SPEAKING &amp; WRITING</span></span></a>
-    <nav class="main-navigation" aria-label="Điều hướng chính">
-      <a href="./" aria-current="page"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#home"/></svg>Hôm nay</a>
-      <a href="./study.html#library"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#book"/></svg>Kho bài</a>
-      <a href="./study.html#notebook"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#notebook"/></svg>Sổ lỗi</a>
-      <a href="https://vi-nho-production.up.railway.app/"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#wallet"/></svg>Ví Nhỏ</a>
-    </nav>
+    <nav class="main-navigation" aria-label="Điều hướng chính"></nav>
+    <span class="app-date"></span>
     <div class="account-navigation"><a class="button subtle" id="account-link" href="./study.html#account"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#user"/></svg>Tài khoản</a></div>
   </div></header>
   <main tabindex="-1" class="container" id="today-view">
-    <section class="today-hero" aria-labelledby="today-title">
-      <div class="today-copy">
-        <div class="lesson-meta"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#sun"/></svg><span id="today-meta">Buổi học hôm nay</span></div>
-        <h1 id="today-title">Hôm nay học gì?</h1>
-        <p id="today-description" role="status">Đang mở buổi học của bạn…</p>
-        <fieldset class="time-options"><legend class="sr-only">Thời lượng buổi học</legend>
-          <span aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#clock"/></svg>Thời lượng</span>
-          <button type="button" data-budget="5" aria-pressed="false">5 phút</button>
-          <button type="button" data-budget="15" aria-pressed="false">15 phút</button>
-          <button type="button" data-budget="30" aria-pressed="false">30 phút</button>
-        </fieldset>
-        <div class="actions"><a class="button primary" id="today-action" href="./study.html#words/today"><span id="today-action-label">Mở từ hôm nay</span><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg></a><a class="today-skip" id="today-skip" hidden></a></div>
+    <div class="dashboard-top">
+      <section class="course-hero">
+        <div class="hero-content">
+          <span id="course-label">Tiếng Anh công sở</span>
+          <h1 id="course-title">Gõ câu theo chủ đề</h1>
+          <p>9 lượt gõ · 1 bài nói · 1 email</p>
+          <div class="course-progress"><progress id="course-progress" max="100" value="0" aria-label="Tiến độ bài học"></progress><strong id="course-percent"></strong></div>
+          <a id="course-start" class="button" href="./study.html#typing"><span>Bắt đầu học</span><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg></a>
+        </div>
+        <img class="course-art" src="./assets/lesson.svg" alt="" width="520" height="350">
+      </section>
+      <section class="activity-card card" aria-labelledby="activity-title">
+        <h2 id="activity-title">Nhịp học 7 ngày</h2>
+        <div class="activity-streak"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#flame"/></svg><strong id="streak"></strong> ngày liên tiếp</div>
+        <div id="activity-days"></div>
+        <small id="activity-text"></small>
+      </section>
+    </div>
+    <section class="quick-practice" aria-labelledby="quick-title">
+      <div class="panel-heading">
+        <h2 id="quick-title">Luyện tập nhanh</h2>
+        <a class="text-button" href="./study.html#library">Xem kho bài <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg></a>
       </div>
-      <img class="lesson-art" src="./assets/lesson.svg" alt="" width="520" height="350">
+      <div class="quick-links">
+        <a class="card" href="./study.html#typing"><span class="library-symbol"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#keyboard"/></svg></span>Gõ câu</a>
+        <a class="card" href="./practice.html?mode=speaking"><span class="library-symbol"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#mic"/></svg></span>Speaking</a>
+        <a class="card" href="./practice.html?mode=writing"><span class="library-symbol"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#pen"/></svg></span>Writing</a>
+        <a class="card" href="./study.html#vocab"><span class="library-symbol"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#cards"/></svg></span>Flashcard</a>
+      </div>
     </section>
     <div class="today-overview">
+      <section class="card panel today-hero" aria-labelledby="today-title">
+        <div class="today-copy">
+          <div class="lesson-meta"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#sun"/></svg><span id="today-meta">Buổi học hôm nay</span></div>
+          <h2 id="today-title">Hôm nay học gì?</h2>
+          <p id="today-description" role="status">Đang mở buổi học của bạn…</p>
+          <fieldset class="time-options"><legend class="sr-only">Thời lượng buổi học</legend>
+            <span aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#clock"/></svg>Thời lượng</span>
+            <button type="button" data-budget="5" aria-pressed="false">5 phút</button>
+            <button type="button" data-budget="15" aria-pressed="false">15 phút</button>
+            <button type="button" data-budget="30" aria-pressed="false">30 phút</button>
+          </fieldset>
+          <div class="actions"><a class="button primary" id="today-action" href="./study.html#words/today"><span id="today-action-label">Mở từ hôm nay</span><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg></a><a class="today-skip" id="today-skip" hidden></a></div>
+        </div>
+      </section>
       <section class="today-agenda card panel" aria-labelledby="today-agenda-title">
         <div class="panel-heading">
           <h2><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#calendar"/></svg><span id="today-agenda-title">Lịch học hôm nay</span></h2>
@@ -50,6 +76,8 @@
           <p id="today-brief-text" lang="en"></p>
         </details>
       </section>
+    </div>
+    <div class="today-overview">
       <section class="weekly-review card panel" aria-labelledby="weekly-heading">
         <div class="panel-heading"><h2 id="weekly-heading"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#chart"/></svg>7 ngày vừa qua</h2><a class="text-button" id="weekly-history" href="./practice.html?view=history"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#save"/></svg>Bài đã lưu</a></div>
         <div id="weekly-count" hidden>
@@ -66,26 +94,15 @@
         </form>
         <a class="text-button" id="weekly-action" href="./study.html#notebook">Mở sổ lỗi</a>
       </section>
-    </div>
-    <section class="quick-practice" aria-labelledby="quick-title">
-      <div class="panel-heading">
-        <h2 id="quick-title">Luyện tập nhanh</h2>
-        <a class="text-button" href="./study.html#library">Xem kho bài <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg></a>
-      </div>
-      <div class="quick-links">
-        <a class="card" href="./practice.html?mode=speaking"><span class="library-symbol"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#mic"/></svg></span>Speaking</a>
-        <a class="card" href="./practice.html?mode=writing"><span class="library-symbol"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#pen"/></svg></span>Writing</a>
-        <a class="card" href="./study.html#vocab"><span class="library-symbol"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#cards"/></svg></span>Flashcard</a>
-        <a class="card" href="./study.html#mini"><span class="library-symbol"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#test"/></svg></span>Đề mini</a>
-      </div>
-    </section>
-    <div class="today-overview">
       <section class="today-mistakes card panel" aria-labelledby="today-mistakes-title">
         <h2 id="today-mistakes-title"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#notebook"/></svg>Ôn lại lỗi của mình</h2>
         <p id="today-error-title"></p><p id="today-error-meta"></p>
         <div id="today-mistake-practice" hidden></div>
         <a id="today-notebook" class="text-button" href="./study.html#notebook">Mở sổ lỗi</a>
       </section>
+    </div>
+    <div class="today-overview">
+      <section class="card panel"><h2>Tiếng Anh công sở</h2><div id="lesson-catalog"></div></section>
       <section class="card panel today-tools" aria-labelledby="reading-heading">
         <h2 id="reading-heading"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#book"/></svg>Đọc song ngữ</h2>
         <a href="./study.html#news"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#news"/></svg>Báo song ngữ</a>

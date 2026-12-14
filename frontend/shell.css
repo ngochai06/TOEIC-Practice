@@ -1,0 +1,46 @@
+:root {
+  --rail: 14.25rem;
+  --accent: #5046df;
+  --accent-soft: #eeedff;
+  --canvas: #f6f7fc;
+  --shadow: 0 3px 5px #27245d03, 0 10px 24px -14px #3934661f;
+}
+.app-date,.course-link {display:flex;align-items:center;gap:.7rem}
+.app-date {font-size:1rem;font-weight:600;color:var(--muted)}
+.app-date .icon {color:var(--accent)}
+.course-link {margin-bottom:1.2rem;background:var(--accent-soft);border:1px solid #dcd9ff;padding:1.1rem 1.4rem;border-radius:var(--radius);text-decoration:none}
+.course-link:hover {border-color:var(--accent)}
+.course-link strong {display:block;font-size:1.3rem}
+.course-link .icon {color:var(--accent);width:1.7rem;height:1.7rem}
+.course-link .icon:last-child {margin-left:auto}
+.study-layout {display:block}
+.study-layout > .study-nav {display:none}
+.study-layout:not(.study-overview) > .study-mobile-nav {display:flex;align-items:center;gap:.8rem;margin-bottom:1rem;font-weight:660}
+.study-mobile-nav select {width:auto;min-width:0;min-height:2.75rem}
+@media(min-width:1025px) {
+  body {padding-left:var(--rail)}
+  .topbar-inner {min-height:4.55rem;display:flex;justify-content:space-between}
+  .topbar-inner,.container,.footer {width:min(100% - 3.5rem,72rem)}
+  .topbar-inner .brand,.topbar-inner .main-navigation {
+    position:fixed;left:0;z-index:6;width:var(--rail);background:var(--paper);border-right:1px solid var(--line)
+  }
+  .topbar-inner .brand {top:0;height:4.6rem;padding-left:1.3rem}
+  .topbar-inner .main-navigation {top:4.6rem;bottom:0;flex-direction:column;align-items:stretch;overflow-y:auto;padding:0 .9rem 1.2rem;gap:.15rem;scrollbar-width:thin}
+  .rail-title {font-size:.75rem;color:#69718a;letter-spacing:.09em;text-transform:uppercase;font-weight:740;margin:1.15rem .9rem .4rem}
+  .main-navigation a {justify-content:flex-start;padding:.5rem .9rem;gap:.9rem;border-radius:.8rem;font-size:1.045rem}
+  .main-navigation .icon {width:1.32rem;height:1.32rem}
+  .main-navigation a[aria-current] {box-shadow:inset 3px 0 var(--accent)}
+  .main-navigation a.wallet-link {margin-top:auto}
+}
+@media(max-width:1024px) {
+  .app-date,.rail-title,.topbar-inner > .main-navigation a:nth-of-type(n+6) {display:none}
+  .topbar-inner {grid-template-columns:minmax(0,1fr) auto;gap:.35rem .6rem;padding-block:.55rem .35rem}
+  .topbar-inner > .account-navigation {grid-column:2;grid-row:1}
+  .topbar-inner > .main-navigation {grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.12rem}
+  .main-navigation a {padding:.32rem .05rem;font-size:.93rem}
+}
+@media(max-width:620px) {
+  .main-navigation a {flex-direction:column;gap:.08rem;font-size:clamp(.72rem,3.35vw,.85rem)}
+  .course-link {padding:1rem;font-size:.95rem}
+  .course-link .icon:first-child {display:none}
+}

@@ -21,4 +21,10 @@
   <symbol id="chat" viewBox="0 0 24 24"><path d="M8 19H5q-2 0-2-2V6q0-2 2-2h14q2 0 2 2v11q0 2-2 2h-6l-5 3Z M8 10h8m-8 4h5"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
   <symbol id="edit" viewBox="0 0 24 24"><path d="M10 4H5q-2 0-2 2v13q0 2 2 2h13q2 0 2-2v-5M9 11l9-9 4 4-9 9-5 1Z"/></symbol>
+  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5.5 9h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M5.5 12h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M8.5 15.3h7"/></symbol>
+  <symbol id="truck" viewBox="0 0 24 24"><path d="M3 17H2V5h12v12H9m5-9h4l4 5v4h-2m-6 0h2"/><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10M7.5 4.5l9 5v4"/></symbol>
+  <symbol id="flame" viewBox="0 0 24 24"><path d="M12 22a8 8 0 0 1-8-8c0-3 2-6 4-7q0 3 2 4c3-3 3-6 2-10 5 3 8 8 8 13a8 8 0 0 1-8 8Z"/><path d="M9 21q-1-4 3-7 4 3 3 7"/></symbol>
+  <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8m3-11q6 7 0 14"/></symbol>
+  <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 17c0-3-4-3-4-8a7 7 0 0 1 14 0c0 5-4 5-4 8ZM10 21h4"/></symbol>
 </svg>

@@ -326,6 +326,100 @@ try {
   await examText("#mini-review-advice", "5, 6, 7, 8");
   await examText("#mini-results", "Fixture answer for question 8.");
   await examDevice.close();
+
+  const courseDevice = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ["microphone"] });
+  const course = await courseDevice.newPage();
+  course.setDefaultTimeout(7000);
+  course.on("pageerror", error => errors.push(error.message));
+  const courseText = (selector, text) => course.waitForFunction(([s, value]) =>
+    document.querySelector(s)?.textContent.includes(value), [selector, text]);
+  await course.addInitScript(() => {
+    window.spokenModels = [];
+    window.speechSynthesis.speak = utterance => {
+      window.spokenModels.push(utterance.text);
+      window.lastRate = utterance.rate;
+      window.lastLanguage = utterance.lang;
+      if (window.spokenModels.length === 1 && performance.getEntriesByType("navigation")[0]?.type === "reload") {
+        utterance.onerror({ error: "not-allowed" });
+      }
+    };
+  });
+  await course.goto(url + "/");
+  await courseText("#course-percent", "0%");
+  await course.click("#course-start");
+  await courseText("#type-meaning", "việc đào tạo");
+  assert.equal(await course.inputValue("#type-mode"), "translate");
+  assert.equal(await course.textContent("#type-model"), "___");
+  assert.deepEqual(await course.evaluate(() => window.spokenModels), ["training"]);
+  await course.fill("#type-answer", "train");
+  await course.press("#type-answer", "Enter");
+  await courseText("#type-status", "thứ 1");
+  await course.keyboard.press("Alt");
+  await courseText("#type-model", "training");
+  assert.deepEqual(await course.evaluate(() => window.spokenModels), ["training"]);
+  const { sentenceLessons } = await import("../frontend/data/sentence-lessons.js");
+  for (let i = 0; i < 9; i++) {
+    await courseText("#type-counter", (i + 1) + " / 9");
+    const { en: model, vi } = sentenceLessons[0].items[i];
+    await courseText("#type-meaning", vi);
+    if (i > 0) assert.ok(!(await course.textContent("#type-model")).includes(model));
+    if (i === 1) {
+      await courseText("#type-voice", "Chạm vào ô trả lời");
+      await course.click("#type-answer");
+      assert.deepEqual(await course.evaluate(() => window.spokenModels), [model, model]);
+    }
+    const spoken = await course.evaluate(() => window.spokenModels);
+    assert.equal(spoken.at(-1), model);
+    assert.match(await course.evaluate(() => window.lastLanguage), /^en\b/i);
+    assert.equal(spoken.length, i + 1);
+    await course.fill("#type-answer", model);
+    await course.press("#type-answer", "Enter");
+    await courseText("#type-status", "Chính xác");
+    assert.deepEqual(await course.evaluate(() => window.spokenModels), spoken);
+    await course.press("#type-answer", "Enter");
+    if (i === 0) await course.reload();
+  }
+  await course.click("#call-record");
+  await courseText("#call-record", "Dừng");
+  await courseText("#call-timer", "00:29");
+  await course.click("#call-record");
+  await course.waitForSelector("#call-preview");
+  await course.locator("#call-preview").evaluate(audio => audio.play());
+  await course.click("#output-save");
+  const reply = "Our team has a training session. Can we move the delivery to Friday?";
+  await course.fill("#mail-answer", reply);
+  await course.locator("#mail-checklist input").first().check();
+  await course.reload();
+  assert.equal(await course.inputValue("#mail-answer"), reply);
+  assert.ok(await course.locator("#mail-checklist input").first().isChecked());
+  await course.click("#output-save");
+  await courseText("#course-work", "Đã hoàn thành chủ đề");
+  await course.click("#course-work button");
+  await course.click("#type-slow");
+  assert.ok(Math.abs(await course.evaluate(() => window.lastRate) - 0.65) < 1e-6);
+  await course.keyboard.press("Control");
+  assert.equal(await course.evaluate(() => window.lastRate), 1);
+  await course.fill("#type-answer", "training");
+  await course.press("#type-answer", "Enter");
+  await course.press("#type-answer", "Enter");
+  await courseText("#course-work", "Đã hoàn thành chủ đề");
+  assert.equal(await course.locator("#course-work button").count(), 0);
+  await course.goto(url + "/");
+  await courseText("#lesson-catalog a", "100%");
+  await courseText("#streak", "1");
+  assert.equal(await course.locator("#lesson-catalog a").count(), 4);
+  assert.ok((await course.getAttribute("#course-start", "href")).includes("customers"));
+  await course.goto(url + "/practice.html?view=history");
+  await courseText("#history-list", "An office equipment delivery");
+  await courseText("#history-list", "Đổi lịch giao hàng");
+  await course.goto(url + "/study.html#typing/customers/speaking");
+  await course.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new Error("Denied"); }; });
+  await course.click("#call-record");
+  await course.fill("#course-reviewer textarea", "We can send a replacement.");
+  await course.click("#output-save");
+  await courseText("#output-message", "742");
+  await courseDevice.close();
+  console.log("PASS typing, recall, microphone playback, email drafts, review, streak, history and denied microphone");
   assert.deepEqual(errors, []);
   console.log("PASS mobile routes, logout, guest isolation, login and Writing sync in a fresh browser context");
   console.log("PASS account learning-data reset, stale device revocation, local storage purge and empty history");

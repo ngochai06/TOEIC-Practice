@@ -1,21 +1,19 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#5546df"><title>Sổ luyện tập · TOEIC Practice Room</title><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./study.css"><link rel="stylesheet" href="./comparison.css"><script type="module" src="./modules/start.js"></script></head>
+<meta name="theme-color" content="#5546df"><title>Sổ luyện tập · TOEIC Practice Room</title><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./study.css"><link rel="stylesheet" href="./comparison.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./sentence.css">
+  <script type="module" src="./modules/start.js"></script></head>
 <body><a href="#main-content" class="skip-link">Đến nội dung chính</a>
   <header class="topbar"><div class="topbar-inner">
   <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Practice Room<span class="brand-subtitle">TOEIC SPEAKING &amp; WRITING</span></span></a>
-  <nav class="main-navigation" aria-label="Điều hướng chính">
-      <a href="./"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#home"/></svg>Hôm nay</a>
-      <a id="library-nav" href="#library"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#book"/></svg>Kho bài</a>
-      <a id="notebook-nav" href="#notebook"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#notebook"/></svg>Sổ lỗi</a>
-      <a href="https://vi-nho-production.up.railway.app/"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#wallet"/></svg>Ví Nhỏ</a>
-    </nav>
+  <nav class="main-navigation" aria-label="Điều hướng chính"></nav>
+    <span class="app-date"></span>
   <div class="account-navigation"><a class="button subtle" id="account-link" href="#account"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#user"/></svg>Tài khoản</a></div>
 </div></header>
 <main tabindex="-1" id="main-content" class="container study-container">
   <div class="study-layout">
     <nav class="study-nav" aria-label="Sổ luyện tập">
       <div class="study-nav-group" data-label="Kho bài"><a href="#library"><span class="nav-glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#cards"/></svg></span><span class="nav-label">Kho bài</span></a></div>
+      <div class="study-nav-group" data-label="Học theo chủ đề"><a href="#typing"><span class="nav-label">Gõ câu</span></a></div>
       <div class="study-nav-group" data-label="Đọc song ngữ">
         <a href="#news"><span class="nav-glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#news"/></svg></span><span class="nav-label">Báo song ngữ</span></a>
         <a href="#stories"><span class="nav-glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#book"/></svg></span><span class="nav-label">Truyện song ngữ</span></a>
@@ -48,8 +46,72 @@
     </nav>
     <label class="study-mobile-nav">Bài luyện<select id="study-mobile-select"></select></label>
     <div class="study-content">
+<section id="typing" aria-label="Gõ câu theo chủ đề" hidden>
+  <div class="course-heading">
+    <div><span id="topic-number"></span><h1 id="topic-title"></h1></div>
+    <select id="topic-select" aria-label="Chọn chủ đề"></select>
+  </div>
+  <nav id="course-stages" aria-label="Các bước trong bài"></nav>
+  <div class="course-grid">
+    <div id="course-work" class="card"></div>
+    <aside class="course-side">
+      <section class="card"><h2 id="topic-situation"></h2><p id="scenario"></p></section>
+      <section class="card"><h2 id="course-outline"></h2><div id="topic-list"></div></section>
+    </aside>
+  </div>
+  <template id="typing-template">
+    <div class="type-head">
+      <strong id="type-counter"></strong>
+      <select id="type-mode" aria-label="Cách luyện gõ">
+        <option value="translate">Dịch Việt → Anh</option><option value="listen">Nghe chép</option><option value="copy">Gõ theo mẫu</option>
+      </select>
+    </div>
+    <div id="type-meter"></div>
+    <div class="type-prompt">
+      <div id="type-meaning"></div>
+      <strong id="type-model" lang="en"></strong>
+      <div id="type-detail"></div>
+      <div class="type-tools">
+        <button type="button" id="type-play"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#speaker"/></svg>Nghe lại <kbd>Ctrl</kbd></button>
+        <button type="button" id="type-slow">Nghe chậm</button>
+        <button type="button" id="type-hint"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#bulb"/></svg>Xem mẫu <kbd>Alt</kbd></button>
+      </div>
+      <small role="status" id="type-voice"></small>
+    </div>
+    <form id="type-form">
+      <label class="sr-only" for="type-answer">Nhập đáp án tiếng Anh</label>
+      <input id="type-answer" aria-describedby="type-status" lang="en" maxlength="320" autocomplete="off" autocapitalize="off" spellcheck="false" autocorrect="off" placeholder="Gõ tiếng Anh tại đây…">
+      <div id="type-status" role="status"></div>
+      <div class="type-bottom">
+        <button class="button subtle" id="type-prev" type="button">Lượt trước</button>
+        <button class="button primary" type="submit"><span id="type-submit"></span><kbd>Enter</kbd></button>
+      </div>
+    </form>
+  </template>
+  <template id="output-template">
+    <h2 id="output-title"></h2>
+    <div class="incoming" lang="en"><strong id="output-from"></strong><p id="output-message"></p></div>
+    <div id="call-controls">
+      <button class="button subtle" id="call-play">Nghe câu hỏi</button>
+      <button class="button primary" id="call-record">Ghi âm</button>
+      <strong id="call-timer">00:30</strong>
+      <audio id="call-preview" controls hidden></audio>
+    </div>
+    <div id="mail-controls">
+      <fieldset id="mail-checklist"><legend>Tự kiểm tra 3 ý trong thư</legend></fieldset>
+      <label for="mail-answer">Thư trả lời</label>
+      <textarea lang="en" rows="8" id="mail-answer" maxlength="12000" placeholder="Dear …"></textarea>
+      <small id="mail-count"></small>
+    </div>
+    <p id="output-status" role="status"></p>
+    <details class="course-sample"><summary>Xem bài mẫu</summary><p lang="en"></p></details>
+    <div id="course-reviewer"></div>
+    <div class="type-bottom"><a href="./practice.html?view=history">Bài đã lưu</a><button class="button primary" id="output-save"></button></div>
+  </template>
+</section>
 <section id="library" aria-labelledby="library-heading" hidden>
   <div class="intro"><h1 id="library-heading">Kho bài luyện</h1><p>Chọn kỹ năng hoặc dạng bài bạn muốn luyện riêng.</p></div>
+  <a class="course-link" href="#typing"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#keyboard"/></svg><span><strong>Gõ câu theo chủ đề</strong>Học từ và cụm từ, rồi dùng lại trong Speaking và Writing.</span><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg></a>
   <div class="library-grid">
     <a class="library-item news-library" href="#news"><div><h2>Báo song ngữ</h2><p>Đọc và nghe bài báo Anh–Việt, lưu cụm từ và luyện nói theo chủ đề.</p></div></a>
     <a class="library-item story-library" href="#stories"><div><h2>Truyện song ngữ</h2><p>Nghe truyện, nói theo nhân vật và luyện viết email qua các tình huống có minh họa.</p></div></a>
@@ -64,10 +126,10 @@
   <div class="library-group"><h2>Từ vựng B1 cho Speaking và Writing</h2><div class="library-links" id="b1-deck-links"></div></div>
   <div class="library-group"><h2>Từ vựng B2 cho Speaking và Writing</h2><div class="library-links" id="b2-deck-links"></div></div>
   <div class="library-group"><h2>Luyện từng kỹ năng</h2><div class="library-links">
-    <a href="#vocab">Flashcard</a><a href="#cloze">Điền cụm từ</a><a href="#listen">Nghe và nhại</a><a href="#speak">Luyện nói từ</a><a href="#translate">Dịch câu</a>
+    <a href="#words">Danh sách từ</a><a href="#vocab">Flashcard</a><a href="#cloze">Điền cụm từ</a><a href="#listen">Nghe và nhại</a><a href="#speak">Luyện nói từ</a><a href="#translate">Dịch câu</a>
   </div></div>
   <div class="library-group"><h2>Hướng dẫn và bài đã làm</h2><div class="library-links">
-    <a href="#guide-email">Cách viết email</a><a href="#guide-speaking">Cách làm Speaking</a><a href="#tutor">Gia sư AI</a><a href="./practice.html?view=history">Bài đã lưu</a><a href="#plan">Lịch theo tuần</a>
+    <a href="#guide-email">Cách viết email</a><a href="#guide-speaking">Cách làm Speaking</a><a href="#tutor">Gia sư AI</a><a href="./practice.html?view=history">Bài đã lưu</a><a href="#plan">Lịch theo tuần</a><a href="https://vi-nho-production.up.railway.app/">Ví Nhỏ</a>
   </div></div>
 </section>
 

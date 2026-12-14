@@ -2,6 +2,12 @@
 
 Phòng luyện Speaking & Writing có đồng hồ, ghi âm, lịch sử bài và gia sư hội thoại. Sổ luyện tập có flashcard, luyện nói từ vựng, dịch câu, điền cụm từ, chép chính tả, nhại theo, đề mini và lộ trình cá nhân. Đề và ví dụ do project biên soạn dựa trên cấu trúc và tình huống công việc của bài thi. [Cấu trúc TOEIC Speaking & Writing của ETS](https://www.ets.org/toeic/about/speaking-writing.html)
 
+## Gõ câu theo chủ đề
+
+Chọn **Gõ câu** trên thanh điều hướng hoặc mở [bài đầu tiên](http://127.0.0.1:4174/study.html#typing/schedule/type) khi chạy máy chủ trên máy. Mỗi chủ đề có 3 nhóm từ → cụm từ → câu, một cuộc gọi 30 giây và một email cùng tình huống. Mỗi lần mở bài, chế độ Dịch Việt → Anh hiện đề tiếng Việt và dùng giọng đọc của trình duyệt để phát mẫu tiếng Anh một lần khi bắt đầu mỗi lượt. Nếu trình duyệt chặn tự phát, chạm vào ô trả lời hoặc bắt đầu gõ để nghe. Bạn cũng có thể chuyển sang gõ theo mẫu hoặc nghe chép. Nhấn Ctrl để nghe lại, Alt để xem đáp án ẩn và Enter để kiểm tra hoặc đi tiếp. Bài gõ đối chiếu thứ tự từ với một câu mẫu, bỏ qua chữ hoa và dấu câu. Câu sai hoặc đã xem đáp án được thêm vào Sổ lỗi. Chọn **Ôn lại** để tự gõ lại và sửa lỗi.
+
+Bấm **Lưu và viết email** trước khi rời phần Speaking. Nếu không có mic, có thể nhập lời đã nói. Tiến độ chủ đề, bản ghi và nháp email trong Gõ câu nằm trên trình duyệt theo từng tài khoản. Email đã lưu dùng chung lịch sử Writing và đồng bộ khi đăng nhập. Nhận xét của gia sư là tùy chọn.
+
 ## Chạy trên máy
 
 Trang **Hôm nay** mở buổi học theo lịch hoặc bản nháp Writing gần nhất. **Kho bài** tập hợp các bài luyện riêng. **Sổ lỗi** lưu câu đã luyện, đáp án và bài làm lại. Trong **Bài đã lưu**, mở lần làm mới hơn của cùng đề để xem các câu Writing đã sửa hoặc nghe nối tiếp hai bản Speaking. Khi đăng nhập, bản nháp Writing, sổ lỗi và bài Writing đã lưu đồng bộ qua SQLite. Dữ liệu cũ của tài khoản trên mỗi trình duyệt được chuyển lên khi mở app bằng tài khoản đó. Bản ghi âm và dữ liệu khách nằm trên thiết bị đã học. Nếu hai thiết bị sửa khác nhau cùng một bản nháp, phiên bản xung đột được giữ trong Bài đã lưu.

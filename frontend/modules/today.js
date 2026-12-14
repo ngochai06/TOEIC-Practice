@@ -1,3 +1,6 @@
+import { sentenceLessons } from "../data/sentence-lessons.js";
+import { calendarStats, courseUrl, lessonState, resumeLesson } from "./sentence-progress.js";
+import { icon } from "./navigation.js";
 import { prompts } from "../prompts.js";
 import { readAttempts, saveAttempt } from "../storage.js";
 import { byId, element, storageKey } from "./common.js";
@@ -31,7 +34,48 @@ function step(label, detail, href, complete) {
   return row;
 }
 
+function renderCourse() {
+  const lesson = resumeLesson();
+  const { next, percent } = lessonState(lesson);
+  byId("course-label").textContent = "Tiếng Anh công sở  ·  Bài " + String(lesson.index + 1).padStart(2, "0") + " / " + sentenceLessons.length;
+  byId("course-title").textContent = lesson.title;
+  byId("course-progress").value = percent;
+  byId("course-percent").textContent = percent + "%";
+  const start = byId("course-start");
+  start.href = courseUrl(lesson, next);
+  start.firstElementChild.textContent = percent === 100 ? "Ôn lại bài" : percent ? "Học tiếp" : "Bắt đầu học";
+
+  const times = attempts.filter(a => !a.conflictCopy).map(a => a.savedAt);
+  const catalog = byId("lesson-catalog");
+  catalog.replaceChildren();
+  for (const topic of sentenceLessons) {
+    const state = lessonState(topic);
+    times.push(...state.typed, ...(state.activity || []));
+    const row = element("a");
+    row.href = courseUrl(topic, state.next);
+    row.append(icon(topic.icon), topic.title, element("strong", state.percent + "%"));
+    catalog.append(row);
+  }
+  const { streak, days, active } = calendarStats(times, learning.profile?.zone);
+  byId("streak").textContent = streak;
+  const week = byId("activity-days");
+  week.replaceChildren();
+  for (const day of days) {
+    const date = new Date(day);
+    const label = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"][date.getUTCDay()];
+    const cell = element("div", label, active.has(day) ? "learned" : "");
+    cell.setAttribute("aria-label", label + " ngày " + date.getUTCDate() + (active.has(day) ? " đã học" : " chưa học"));
+    const circle = element("span");
+    circle.append(active.has(day) ? icon("check") : date.getUTCDate());
+    cell.append(circle);
+    week.append(cell);
+  }
+  const count = days.filter(day => active.has(day)).length;
+  byId("activity-text").textContent = count ? "Đã luyện gõ, nói hoặc viết trong " + count + "/7 ngày." : "Gõ đúng một từ để bắt đầu chuỗi ngày học.";
+}
+
 function render() {
+  renderCourse();
   const daily = dailyVocabulary();
   const done = completedDailyTerms(daily);
   const budget = activeBudget(daily);

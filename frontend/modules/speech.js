@@ -23,7 +23,7 @@ export function fillEnglishVoices(select, note) {
   refresh();
 }
 
-export function speakEnglish(text, rate, status, voiceId) {
+export function speakEnglish(text, rate, status, voiceId, onError) {
   if (!canSpeak()) {
     status.textContent = "Trình duyệt này chưa hỗ trợ đọc câu mẫu.";
     return;
@@ -36,6 +36,7 @@ export function speakEnglish(text, rate, status, voiceId) {
   utterance.rate = rate;
   utterance.onerror = ({ error }) => {
     if (error !== "canceled" && error !== "interrupted") {
+      if (onError) return onError(error);
       status.textContent = "Không phát được giọng mẫu. Hãy kiểm tra giọng tiếng Anh trên thiết bị.";
     }
   };

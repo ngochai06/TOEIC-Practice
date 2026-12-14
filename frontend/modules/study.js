@@ -1,3 +1,5 @@
+import { markSection } from "./navigation.js";
+import { initSentenceLesson } from "./sentence-lesson.js";
 import { initCards } from "./cards.js";
 import { initCloze } from "./cloze.js";
 import { provider } from "./coach.js";
@@ -23,7 +25,7 @@ import { learning, refreshPlan } from "./learning-client.js";
 const defaultSection = new URLSearchParams(location.search).has("deck") ? "vocab" : "library";
 const engineStatus = provider();
 const speaking = initSpeaking(engineStatus);
-const panels = { speak: speaking, listen: initListening(), mini: initMiniTest(), stories: initStories(), news: initNews() };
+const panels = { typing: initSentenceLesson(), speak: speaking, listen: initListening(), mini: initMiniTest(), stories: initStories(), news: initNews() };
 const cards = initCards();
 const notebook = initNotebook();
 const guided = initGuidedPractice();
@@ -71,10 +73,9 @@ function show() {
     panels[activeTab]?.leave();
   }
   activeTab = tab;
-  layout.classList.toggle("study-overview", ["library", "notebook", "stories", "news"].includes(tab));
-  const mainLink = document.getElementById(tab === "notebook" ? "notebook-nav" : "library-nav");
-  for (const link of document.querySelectorAll(".main-navigation a")) link.removeAttribute("aria-current");
-  if (tab !== "account") mainLink.setAttribute("aria-current", ["notebook","library"].includes(tab) ? "page" : "true");
+  layout.classList.toggle("study-overview", ["library", "notebook", "stories", "news", "typing"].includes(tab));
+  markSection(["cloze", "vocab"].includes(tab) ? "words" :
+    ["stories", "news", "guide-email", "guide-speaking", "speak", "translate"].includes(tab) ? "library" : tab);
   document.title = `${links.get(tab).querySelector(".nav-label").textContent} · TOEIC Practice Room`;
   for (const [id, link] of links) {
     document.getElementById(id).hidden = id !== tab;
@@ -82,6 +83,7 @@ function show() {
     else link.removeAttribute("aria-current");
   }
   mobileSelect.value = tab;
+  if (tab === "typing") panels.typing.open(term, branch);
   if (tab === "stories") panels.stories.open(term, branch);
   if (tab === "news") panels.news.open(term);
   if (tab === "words" && term === "today") words.openToday();
@@ -116,6 +118,7 @@ initTutor(engineStatus);
 initAccount();
 show();
 initShortcuts(() => activeTab, {
+  typing: { Control: panels.typing.listen, Alt: panels.typing.reveal },
   words: { Control: words.replay, Alt: words.reveal },
   vocab: { Enter: cards.enter, Control: () => clickShortcut("card-listen"), Alt: cards.reveal },
   cloze: { Alt: () => clickShortcut("cloze-reveal") },
@@ -124,7 +127,7 @@ initShortcuts(() => activeTab, {
   translate: { Alt: () => clickShortcut("translate-reveal") }
 });
 window.addEventListener("hashchange", show);
-window.addEventListener("pageshow", event => { if (event.persisted && ["stories", "news"].includes(activeTab)) show(); });
+window.addEventListener("pageshow", event => { if (event.persisted && ["stories", "news", "typing"].includes(activeTab)) show(); });
 window.addEventListener("storage", event => {
   if (activeTab === "notebook" && [null, storageKey(notebookKey), storageKey("cloze.mistakes")].includes(event.key) &&
       document.getElementById("notebook-practice").hidden && !document.getElementById("notebook-add").open) notebook.refresh();

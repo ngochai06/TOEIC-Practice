@@ -1,18 +1,75 @@
-.today-hero {
-  display: grid;
-  grid-template-columns: minmax(0,1.38fr) minmax(0,1fr);
-  align-items: center;
-  padding: .5rem 2% .5rem 4%;
-  border: 1px solid #dddaff;
-  border-radius: 1.6rem;
-  background: linear-gradient(110deg,#eeefff 5%,#e8e6ff 50%,#ded9ff);
+.dashboard-top {display:grid;grid-template-columns:minmax(0,1.85fr) minmax(18.5rem,1fr);gap:1.35rem}
+.course-hero {
+  display:flex;align-items:center;isolation:isolate;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse 65% 85% at 95% 115%,#ffffff24 70%,transparent 71%),
+    radial-gradient(ellipse 50% 85% at 84% 15%,#ffffff17 68%,transparent 69%),linear-gradient(112deg,#4134c7,#6652ed 64%,#9486ff);
+  color:white;border-radius:1.5rem;padding:clamp(1.3rem,2.25vw,2.3rem);box-shadow:0 10px 24px -18px #23157c
 }
-.today-copy {padding-block:1.6rem;min-width:0}
-.lesson-art {width:100%;height:auto;max-height:22rem;object-fit:contain}
+.hero-content {width:61%;position:relative}
+#course-label {font-size:.82rem;font-weight:730;letter-spacing:.07em;text-transform:uppercase}
+#course-title {margin:.6rem 0 .25rem;letter-spacing:-.035em;line-height:1.1;font-size:clamp(1.95rem,2.7vw,2.65rem);color:inherit;text-wrap:balance}
+.hero-content p {margin:.3rem 0;color:#f1efff;font-weight:520}
+.course-progress {margin:.55rem 0 1.2rem;display:flex;align-items:center;gap:.75rem;font-size:.92rem}
+#course-progress {appearance:none;width:min(72%,13rem);height:.46rem;border:0;border-radius:.5rem;overflow:hidden;background:#ffffff45;color:#ffe195}
+#course-progress::-webkit-progress-bar {background:none}
+#course-progress::-webkit-progress-value {background:#ffe195}
+#course-progress::-moz-progress-bar {background:#ffe195}
+#course-start {background:white;color:var(--accent-dark);gap:.9rem;min-height:3.05rem;padding-inline:1.35rem;box-shadow:0 4px 9px #33299040;font-weight:740}
+#course-start:hover {background:#f2f0ff}
+.course-art {position:absolute;z-index:-1;right:-2%;width:50%;height:auto;max-height:100%;object-fit:contain}
+.activity-card {display:flex;flex-direction:column;justify-content:space-between;padding:1.5rem;gap:.95rem}
+.activity-streak {display:flex;align-items:center;gap:.45rem;font-weight:600;color:var(--muted)}
+.activity-streak strong {font-weight:750;font-size:2rem;line-height:1.1;color:var(--ink)}
+.activity-streak .icon {width:2.25rem;height:2.25rem;padding:.32rem;background:var(--peach);border-radius:.8rem;color:var(--orange)}
+#activity-days {display:grid;grid-template-columns:repeat(7,1fr);gap:.22rem}
+#activity-days div {display:grid;text-align:center;gap:.4rem;font-size:.85rem;font-weight:660;justify-items:center;color:var(--muted)}
+#activity-days span {display:grid;place-items:center;border-radius:50%;width:min(100%,2.15rem);aspect-ratio:1;background:var(--canvas);font-size:.94rem}
+#activity-days .learned span {background:var(--mint);color:var(--success)}
+#activity-days div:last-child span {box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent)}
+#activity-text {color:var(--muted);font-size:.94rem}
+#lesson-catalog a {display:flex;gap:.8rem;align-items:center;min-height:3rem;text-decoration:none;font-weight:630}
+#lesson-catalog a:hover,#lesson-catalog .icon {color:var(--accent)}
+#lesson-catalog strong {margin-left:auto}
+#today-view #today-title {margin-top:.65rem;font-size:1.6rem;line-height:1.15}
+.today-hero {background:linear-gradient(115deg,#fff,#f2f1ff)}
+.quick-links a:nth-child(2) .library-symbol {background:var(--mint);color:var(--success)}
+.quick-links a:nth-child(3) .library-symbol {background:var(--peach);color:var(--orange)}
+.quick-links a:nth-child(4) .library-symbol {background:var(--sky);color:var(--blue)}
+@media(max-width:1130px) {
+  .dashboard-top {gap:1rem}
+  .activity-card {padding:1.1rem}
+  .hero-content {width:65%}
+  .course-art {width:46%}
+}
+@media(max-width:830px) {
+  .dashboard-top {grid-template-columns:minmax(0,1fr)}
+  .activity-card {display:grid;grid-template-columns:auto 1fr;gap:.7rem 1.5rem;align-items:center}
+  #activity-days {grid-area:1/2/3/3}
+  #activity-text {grid-column:1/-1}
+  .course-art {max-width:19rem;right:0}
+}
+@media(max-width:560px) {
+  .activity-card {grid-template-columns:1fr auto;gap:.85rem .4rem}
+  #activity-days {grid-area:2/1/3/3}
+  .activity-streak {font-size:.88rem;gap:.25rem}
+  .activity-streak strong {font-size:1.25rem}
+  .activity-streak .icon {width:1.7rem;height:1.7rem;padding:.19rem}
+  #course-label {font-size:.7rem;letter-spacing:.025em;white-space:nowrap}
+  .hero-content {width:72%}
+  .hero-content p {font-size:.92rem}
+  #course-title {font-size:1.85rem;max-width:95%}
+  .course-art {right:-1%;bottom:9%;width:48%}
+  .course-progress {max-width:75%}
+  .course-hero {padding:1.15rem}
+}
+@media(max-width:380px) {
+  .activity-card {display:flex;align-items:stretch}
+  .course-art {width:44%;bottom:6%}
+  .hero-content {width:90%}
+}
 .lesson-meta,.time-options > span {display:flex;align-items:center;gap:.5rem}
 .lesson-meta {color:var(--accent-dark);font-size:.87rem;font-weight:760;letter-spacing:.07em;text-transform:uppercase}
 .lesson-meta .icon {width:1.45rem;height:1.45rem;stroke-width:2.2}
-#today-title {margin:.65rem 0 0;font-size:clamp(2rem,3.55vw,2.85rem);line-height:1.13;letter-spacing:-.035em;font-weight:770;text-wrap:balance;overflow-wrap:anywhere}
 #today-description {text-wrap:pretty;margin:.65rem 0;color:#4e5374;font-size:1.11rem}
 .time-options {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;min-width:0;padding:0;border:0;margin:1.35rem 0}
 .time-options > span {margin-right:.4rem;font-size:1rem;font-weight:650}
@@ -74,7 +131,6 @@
 #today-error-title {font-weight:670;color:var(--ink)}
 #today-mistake-practice input {border:1px solid var(--accent-line);border-radius:.65rem;padding:.55rem}
 @media(max-width:1000px) {
-  .today-hero {grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
   .today-overview {gap:1rem;grid-template-columns:repeat(2,minmax(0,1fr))}
   .today-overview .panel {padding:1rem 1.1rem}
   .quick-links a {gap:.6rem;padding:.85rem}
@@ -86,22 +142,14 @@
   .quick-links {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:710px) {
-  .today-hero {position:relative;display:block;padding:1.4rem;border-radius:1.25rem}
-  .today-copy {padding:0}
-  .lesson-art {position:absolute;width:32%;right:.2rem;top:.8rem}
-  .lesson-meta,#today-title {max-width:70%}
   .lesson-meta {font-size:.74rem;gap:.35rem;letter-spacing:.04em}
-  #today-title {font-size:clamp(1.55rem,5vw,2rem);min-height:2.25em}
   #today-description {font-size:1.02rem}
   .time-options {margin:1rem 0}
   #today-view h2 {font-size:1.28rem;gap:.45rem}
   .today-overview {margin-top:1rem}
 }
 @media(max-width:500px) {
-  .today-hero {padding:1.15rem}
-  .lesson-art {top:2.15rem;width:34%}
   .lesson-meta {max-width:none}
-  #today-title {max-width:65%}
   .time-options > span {display:none}
   .time-options button {flex:1;padding-inline:.25rem;font-size:.95rem}
   .today-copy .actions {display:grid;gap:.25rem}
