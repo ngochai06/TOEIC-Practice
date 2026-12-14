@@ -418,6 +418,8 @@ try {
   await course.fill("#course-reviewer textarea", "We can send a replacement.");
   await course.click("#output-save");
   await courseText("#output-message", "742");
+  const { checkTypingBank } = await import("./typing-bank.mjs");
+  await checkTypingBank(course, url);
   await courseDevice.close();
   console.log("PASS typing, recall, microphone playback, email drafts, review, streak, history and denied microphone");
   assert.deepEqual(errors, []);

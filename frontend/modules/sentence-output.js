@@ -9,10 +9,12 @@ import { speakEnglish } from "./speech.js";
 
 export function startOutput(lesson, work, mode, next) {
   const speaking = mode === "speaking";
-  const prompt = speaking ? {
+  const seconds = lesson.seconds || 30;
+  const clock = left => String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  const prompt = lesson.prompt ?? (speaking ? {
     id: "call-" + lesson.id, title: lesson.title, question: lesson.call, sample: lesson.reply,
     instruction: lesson.situation + " Trả lời cuộc gọi bằng tiếng Anh trong 30 giây."
-  } : { ...prompts.writing.find(p => p.id === lesson.email.promptId), sample: lesson.email.sample };
+  } : { ...prompts.writing.find(p => p.id === lesson.email.promptId), sample: lesson.email.sample });
   work.replaceChildren(byId("output-template").content.cloneNode(true));
   const status = byId("output-status");
   const submit = byId("output-save");
@@ -33,6 +35,23 @@ export function startOutput(lesson, work, mode, next) {
   work.querySelector(".course-sample p").textContent = prompt.sample;
   submit.textContent = speaking ? "Lưu và viết email" : "Lưu và ôn lại";
 
+  if (lesson.mode) {
+    byId("output-title").textContent = speaking ? "Tự trả lời · " + seconds + " giây" :
+      lesson.kind === "essay" ? "Tự viết bài luận" : "Tự viết email";
+    byId("output-from").textContent = "Your task";
+    byId("output-message").textContent = lesson.task;
+    byId("mail-checklist").hidden = true;
+    if (lesson.kind === "essay") {
+      work.querySelector('label[for="mail-answer"]').textContent = "Bài luận của bạn";
+      mail.placeholder = "Write your essay here…";
+      mail.rows = 13;
+    }
+    work.querySelector(".course-sample").remove();
+    submit.textContent = "Nộp bài và đối chiếu";
+    timer.textContent = clock(seconds);
+    status.textContent = "Trả lời theo cách của bạn. Sau khi nộp, bạn có thể xem mẫu hoặc nhờ Groq nhận xét.";
+  }
+
   function controls() {
     submit.disabled = busy || saving || requesting || !!capture;
     play.disabled = busy || saving || requesting || !!capture;
@@ -43,6 +62,21 @@ export function startOutput(lesson, work, mode, next) {
 
   function connectCoach() {
     coach?.dispose();
+    if (lesson.mode) {
+      // Keep all model answers and coaching out of the independent attempt.
+      const transcript = element("textarea");
+      Object.assign(transcript, { lang: "en", rows: 3, maxLength: 12000 });
+      const box = element("details", undefined, "course-sample");
+      const label = element("label", "Lời bạn đã nói");
+      label.append(transcript);
+      box.append(element("summary", "Nhập lời đã nói nếu không dùng mic"), label);
+      if (speaking) reviewer.replaceChildren(box);
+      coach = {
+        refresh() {}, dispose() {},
+        snapshot: () => transcript.value.trim() ? { transcript: transcript.value.trim() } : {}
+      };
+      return;
+    }
     coach = attachReview(reviewer, {
       mode, prompt, writing: () => mail.value, audio: () => audio,
       allowRetry: false, onBusy(value) { busy = value; controls(); }
@@ -66,7 +100,7 @@ export function startOutput(lesson, work, mode, next) {
   function listen() {
     if (!speaking || play.disabled) return false;
     preview.pause();
-    speakEnglish(lesson.call, 0.92, status);
+    speakEnglish(lesson.call || prompt.question, 0.92, status);
     return true;
   }
   play.onclick = listen;
@@ -86,21 +120,21 @@ export function startOutput(lesson, work, mode, next) {
       preview.hidden = true;
       status.textContent = "Đang ghi âm. Bấm dừng khi bạn nói xong.";
       record.textContent = "Dừng ghi";
-      timer.textContent = "00:30";
+      timer.textContent = clock(seconds);
       const start = Date.now();
       interval = setInterval(() => {
-        const left = Math.max(0, 30 - Math.floor((Date.now() - start) / 1000));
-        timer.textContent = "00:" + String(left).padStart(2, "0");
+        const left = Math.max(0, seconds - Math.floor((Date.now() - start) / 1000));
+        timer.textContent = clock(left);
         if (!left) stop();
       }, 200);
       const result = await capture.result;
       if (disposed) return;
       if (!result.size) throw new Error("Empty recording");
       audio = result;
-      duration = Math.min(30, Math.max(1, Math.round((Date.now() - start) / 1000)));
+      duration = Math.min(seconds, Math.max(1, Math.round((Date.now() - start) / 1000)));
       if (url) URL.revokeObjectURL(url);
       url = preview.src = URL.createObjectURL(audio);
-      status.textContent = "Bản ghi chưa lưu. Nhấn “Lưu và viết email” trước khi rời bước này để giữ bản ghi trên máy.";
+      status.textContent = lesson.mode ? "Nghe lại bản ghi rồi nộp bài để lưu trên thiết bị này." : "Bản ghi chưa lưu. Nhấn “Lưu và viết email” trước khi rời bước này để giữ bản ghi trên máy.";
       connectCoach();
     } catch {
       if (!disposed) fallback("Không thu được âm thanh. Hãy kiểm tra quyền dùng mic.");
@@ -130,7 +164,7 @@ export function startOutput(lesson, work, mode, next) {
       save(draftKey, { text: mail.value, checked: [...checklist.querySelectorAll("input")].map(c => c.checked) });
       refresh();
     }
-    lesson.email.requirements.forEach((line, i) => {
+    lesson.email?.requirements.forEach((line, i) => {
       const label = element("label");
       const check = element("input");
       check.type = "checkbox";
@@ -154,15 +188,16 @@ export function startOutput(lesson, work, mode, next) {
       return;
     }
     if (!speaking && !text) {
-      status.textContent = "Hãy viết thư trả lời trước khi lưu.";
+      status.textContent = "Hãy viết câu trả lời trước khi lưu.";
       mail.focus();
       return;
     }
     saving = true;
     controls();
     const savedAt = Date.now();
+    const id = crypto.randomUUID();
     try {
-      await saveAttempt({ id: crypto.randomUUID(), mode, prompt, savedAt, ...snapshot,
+      await saveAttempt({ id, mode, prompt, savedAt, ...snapshot,
         ...(speaking ? (audio ? { audio, duration } : {}) : { text }) });
     } catch {
       status.textContent = "Chưa lưu được bài. Kiểm tra dung lượng trình duyệt rồi thử lại.";
@@ -170,7 +205,7 @@ export function startOutput(lesson, work, mode, next) {
       controls();
       return;
     }
-    updateLesson(lesson, { [mode]: savedAt });
+    updateLesson(lesson, { [mode]: savedAt, attemptId: id });
     if (!speaking) {
       captureWritingMistakes(text, prompt.title);
       if (read(draftKey, {}).text?.trim() === text) save(draftKey, {});

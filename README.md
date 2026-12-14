@@ -2,6 +2,12 @@
 
 Phòng luyện Speaking & Writing có đồng hồ, ghi âm, lịch sử bài và gia sư hội thoại. Sổ luyện tập có flashcard, luyện nói từ vựng, dịch câu, điền cụm từ, chép chính tả, nhại theo, đề mini và lộ trình cá nhân. Đề và ví dụ do project biên soạn dựa trên cấu trúc và tình huống công việc của bài thi. [Cấu trúc TOEIC Speaking & Writing của ETS](https://www.ets.org/toeic/about/speaking-writing.html)
 
+## Kho đề gõ câu
+
+Mở [Gõ câu](http://127.0.0.1:4174/study.html#typing) và lọc theo chủ đề hoặc dạng đề Email, Essay, Speaking. Khi chọn **Tạo bài với Groq**, máy chủ gửi đề gốc và số từ mục tiêu đến Groq. Chọn tối đa 6, 9 hoặc 12 từ. Mỗi nhóm gồm một từ, một cụm chứa từ đó trong đáp án mẫu và một câu vận dụng. Ứng dụng loại nhóm trùng hoặc không khớp, nên số lượt thực tế có thể ít hơn. Bài đã tạo và tiến độ lưu riêng trên trình duyệt theo tài khoản. Mở lại từ **Đã tạo** để học tiếp mà không gọi Groq lần nữa.
+
+Sau khi gõ xong, tự trả lời đề gốc. **Nộp bài và đối chiếu** lưu bài vào lịch sử, cho phép xem bài mẫu và tùy chọn gửi bài để nhận đánh giá theo tiêu chí. Bài nói có thể ghi âm hoặc nhập lời đã nói. Nhận xét dựa trên bản chép lời và không chấm phát âm. Bốn bài công sở có sẵn ở cuối trang vẫn hoạt động khi chưa cấu hình Groq.
+
 ## Gõ câu theo chủ đề
 
 Chọn **Gõ câu** trên thanh điều hướng hoặc mở [bài đầu tiên](http://127.0.0.1:4174/study.html#typing/schedule/type) khi chạy máy chủ trên máy. Mỗi chủ đề có 3 nhóm từ → cụm từ → câu, một cuộc gọi 30 giây và một email cùng tình huống. Mỗi lần mở bài, chế độ Dịch Việt → Anh hiện đề tiếng Việt và dùng giọng đọc của trình duyệt để phát mẫu tiếng Anh một lần khi bắt đầu mỗi lượt. Nếu trình duyệt chặn tự phát, chạm vào ô trả lời hoặc bắt đầu gõ để nghe. Bạn cũng có thể chuyển sang gõ theo mẫu hoặc nghe chép. Nhấn Ctrl để nghe lại, Alt để xem đáp án ẩn và Enter để kiểm tra hoặc đi tiếp. Bài gõ đối chiếu thứ tự từ với một câu mẫu, bỏ qua chữ hoa và dấu câu. Câu sai hoặc đã xem đáp án được thêm vào Sổ lỗi. Chọn **Ôn lại** để tự gõ lại và sửa lỗi.

@@ -1,3 +1,4 @@
+import { storedLesson } from "./lesson-bank.js";
 import { read, save } from "./common.js";
 import { sentenceLessons } from "../data/sentence-lessons.js";
 import { englishWords, sameEnglishWords } from "./english-answer.js";
@@ -10,6 +11,13 @@ export function lessonState(lesson) {
   const state = read("sentence." + lesson.id, {});
   const typed = lesson.items.map((_, i) => state?.typed?.[i] || 0);
   const count = typed.filter(Boolean).length;
+  if (lesson.mode) {
+    const done = !!state?.[lesson.mode];
+    const completed = [count === typed.length, done && lesson.mode === "speaking", done && lesson.mode === "writing"];
+    const next = !completed[0] ? "type" : !done ? lesson.mode : "review";
+    const percent = Math.round(100 * (count + Number(done)) / (typed.length + 1));
+    return { ...state, typed, count, completed, next, percent };
+  }
   const completed = [count === typed.length, !!state?.speaking, !!state?.writing];
   const next = stages[completed.indexOf(false)] ?? "review";
   const units = count + Number(completed[1]) + Number(completed[2]);
@@ -32,7 +40,7 @@ export function completeItem(lesson, index, zone, now = Date.now()) {
 
 export function resumeLesson() {
   const last = read("sentence-last", null);
-  const current = sentenceLessons.find(l => l.id === last);
+  const current = storedLesson(last) ?? sentenceLessons.find(l => l.id === last);
   if (current && lessonState(current).next !== "review") return current;
   return sentenceLessons.find(l => lessonState(l).next !== "review") ?? current ?? sentenceLessons[0];
 }

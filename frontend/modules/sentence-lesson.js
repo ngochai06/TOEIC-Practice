@@ -1,3 +1,6 @@
+import { storedLesson } from "./lesson-bank.js";
+import { openPicker } from "./lesson-picker.js";
+import { showComparison } from "./lesson-comparison.js";
 import { englishWords } from "./english-answer.js";
 import { learning } from "./learning-client.js";
 import { sentenceLessons } from "../data/sentence-lessons.js";
@@ -13,13 +16,19 @@ const route = (lesson, stage) => "#typing/" + lesson.id + "/" + stage;
 const number = lesson => String(lesson.index + 1).padStart(2, "0");
 
 function renderStages(lesson, stage) {
-  const { completed } = lessonState(lesson);
+  const { completed, next } = lessonState(lesson);
   const nav = byId("course-stages");
   nav.replaceChildren();
   stages.forEach((key, i) => {
+    if (lesson.mode && i === (lesson.mode === "speaking" ? 2 : 1)) return;
     const link = element("a");
     link.href = route(lesson, key);
-    link.append(icon(symbols[i]), stageLabels[i]);
+    if (lesson.mode && stages.indexOf(next) < i) {
+      link.removeAttribute("href");
+      link.setAttribute("aria-disabled", "true");
+    }
+    const label = !lesson.mode ? stageLabels[i] : i === 3 ? "Đối chiếu" : i === 2 ? "Tự viết" : i === 1 ? "Tự nói" : "Gõ câu";
+    link.append(icon(symbols[i]), label);
     if (key === stage) link.setAttribute("aria-current", "step");
     if (completed[i]) link.append(element("span", "Đã xong", "sr-only"), icon("check"));
     nav.append(link);
@@ -27,8 +36,10 @@ function renderStages(lesson, stage) {
 }
 
 function renderSide(lesson, stage) {
-  byId("topic-situation").replaceChildren(icon(lesson.icon), "Tình huống");
-  byId("scenario").textContent = lesson.situation;
+  byId("topic-situation").replaceChildren(icon(lesson.icon), lesson.mode ? "Đề gốc" : "Tình huống");
+  byId("scenario").textContent = lesson.task || lesson.situation;
+  byId("scenario").lang = lesson.mode ? "en" : "vi";
+  byId("course-outline").parentElement.hidden = !!lesson.mode && stage !== "type" && stage !== "review";
   const typing = stage === "type";
   byId("course-outline").replaceChildren(icon(typing ? "book" : "bulb"), typing ? "Nội dung bài" : "Cụm từ áp dụng");
   const list = byId("topic-list");
@@ -164,7 +175,7 @@ function startTyping(lesson, work, retryIndex) {
     if (correct) {
       if (retryIndex != null) location.hash = route(lesson, "review");
       else if (index + 1 < items.length) present(index + 1);
-      else location.hash = route(lesson, "speaking");
+      else location.hash = route(lesson, lesson.mode || "speaking");
       return;
     }
     const result = gradeTyping(input.value, item.en);
@@ -185,7 +196,7 @@ function startTyping(lesson, work, retryIndex) {
     display(true);
     feedback.className = "type-correct";
     feedback.textContent = "Chính xác!" + (helped ? " Đã thêm vào Sổ lỗi để ôn lại." : "");
-    submit.textContent = retryIndex != null ? "Về ôn lại" : index + 1 < items.length ? "Tiếp theo" : "Sang Speaking";
+    submit.textContent = retryIndex != null ? "Về ôn lại" : index + 1 < items.length ? "Tiếp theo" : lesson.mode === "writing" ? "Tự viết bài" : "Sang Speaking";
   };
   const first = lessonState(lesson).typed.findIndex(t => !t);
   present(retryIndex ?? Math.max(0, first), !matchMedia("(pointer: coarse)").matches);
@@ -240,22 +251,37 @@ export function initSentenceLesson() {
   }
   function open(id, stage, retryIndex) {
     leave();
-    const lesson = sentenceLessons.find(l => l.id === id) ?? resumeLesson();
-    if (!stages.includes(stage)) stage = lessonState(lesson).next;
+    const lesson = storedLesson(id) || sentenceLessons.find(l => l.id === id);
+    byId("typing-bank").hidden = !!lesson;
+    byId("typing-room").hidden = !lesson;
+    if (!lesson) {
+      session = openPicker();
+      window.scrollTo(0, 0);
+      return;
+    }
+    const { next } = lessonState(lesson);
+    if (!stages.includes(stage) || lesson.mode && (stages.indexOf(stage) > stages.indexOf(next) ||
+        !["type", lesson.mode, "review"].includes(stage))) {
+      stage = next;
+      history.replaceState(null, "", route(lesson, stage));
+    }
+    select.hidden = !!lesson.mode;
+    byId("typing-room").classList.toggle("generated", !!lesson.mode);
     save("sentence-last", lesson.id);
     select.value = lesson.id;
     byId("typing").dataset.stage = stage;
     byId("topic-title").textContent = lesson.title;
-    byId("topic-number").textContent = "Tiếng Anh công sở · Bài " + number(lesson) + " / " + sentenceLessons.length;
+    byId("topic-number").textContent = lesson.mode ? lesson.label + " · " + lesson.phrases.length + " từ trọng tâm" : "Tiếng Anh công sở · Bài " + number(lesson) + " / " + sentenceLessons.length;
     renderStages(lesson, stage);
     renderSide(lesson, stage);
     if (stage === "type") session = startTyping(lesson, work, retryIndex);
+    else if (stage === "review" && lesson.mode) session = showComparison(lesson, work);
     else if (stage === "review") review(lesson, work, i => {
       history.replaceState(null, "", route(lesson, "type"));
       open(lesson.id, "type", i);
     });
     else session = startOutput(lesson, work, stage, () => {
-      location.hash = route(lesson, stage === "speaking" ? "writing" : "review");
+      location.hash = route(lesson, !lesson.mode && stage === "speaking" ? "writing" : "review");
     });
     if (byId("typing").getBoundingClientRect().top < 0) window.scrollTo(0, 0);
   }

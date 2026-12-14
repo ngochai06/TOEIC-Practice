@@ -47,6 +47,37 @@
     <label class="study-mobile-nav">Bài luyện<select id="study-mobile-select"></select></label>
     <div class="study-content">
 <section id="typing" aria-label="Gõ câu theo chủ đề" hidden>
+  <div id="typing-bank" hidden>
+    <div class="bank-intro">
+      <div><span>GÕ CÂU THEO ĐỀ</span><h1>Học từ một bài mẫu</h1>
+        <p>Chọn đề, luyện từ và câu trong đáp án, rồi tự viết hoặc nói lại từ đầu.</p>
+      </div>
+      <strong id="bank-total"></strong>
+    </div>
+    <div class="bank-filters" id="bank-filters" role="group" aria-label="Lọc dạng bài"></div>
+    <div class="bank-columns">
+      <section class="card bank-options">
+        <div class="bank-search"><select id="bank-theme" aria-label="Chọn chủ đề"></select>
+        <input type="search" id="bank-query" placeholder="Tìm đề hoặc từ khóa…" aria-label="Tìm đề hoặc từ khóa"></div>
+        <p id="bank-count" role="status"></p><div id="bank-list"></div>
+        <button id="bank-more" type="button" class="button subtle">Xem thêm đề</button>
+      </section>
+      <section class="card bank-preview" aria-label="Đề đã chọn">
+        <span id="bank-kind"></span><h2 id="bank-title"></h2>
+        <p id="bank-task" lang="en"></p>
+        <label id="bank-size">Số từ tối đa<select id="bank-words">
+          <option value="6">6 từ · 18 lượt gõ</option><option value="9">9 từ · 27 lượt gõ</option><option value="12">12 từ · 36 lượt gõ</option>
+        </select></label>
+        <p id="bank-note"></p>
+        <button id="bank-create" type="button" class="button primary"></button>
+        <button id="bank-cancel" type="button" class="button subtle" hidden>Hủy</button>
+        <p id="bank-status" role="status"></p>
+      </section>
+    </div>
+    <h2 class="bank-basic-title">Bài có sẵn · Không cần AI</h2><div id="bank-basic"></div>
+  </div>
+  <div id="typing-room">
+  <a id="bank-back" href="#typing">← Kho đề gõ câu</a>
   <div class="course-heading">
     <div><span id="topic-number"></span><h1 id="topic-title"></h1></div>
     <select id="topic-select" aria-label="Chọn chủ đề"></select>
@@ -58,6 +89,7 @@
       <section class="card"><h2 id="topic-situation"></h2><p id="scenario"></p></section>
       <section class="card"><h2 id="course-outline"></h2><div id="topic-list"></div></section>
     </aside>
+  </div>
   </div>
   <template id="typing-template">
     <div class="type-head">

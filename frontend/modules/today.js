@@ -1,3 +1,4 @@
+import { savedLessons } from "./lesson-bank.js";
 import { sentenceLessons } from "../data/sentence-lessons.js";
 import { calendarStats, courseUrl, lessonState, resumeLesson } from "./sentence-progress.js";
 import { icon } from "./navigation.js";
@@ -37,7 +38,8 @@ function step(label, detail, href, complete) {
 function renderCourse() {
   const lesson = resumeLesson();
   const { next, percent } = lessonState(lesson);
-  byId("course-label").textContent = "Tiếng Anh công sở  ·  Bài " + String(lesson.index + 1).padStart(2, "0") + " / " + sentenceLessons.length;
+  byId("course-summary").textContent = lesson.mode ? lesson.items.length + " lượt gõ · " + (lesson.mode === "speaking" ? "1 bài nói" : lesson.kind === "essay" ? "1 bài luận" : "1 email") : "9 lượt gõ · 1 bài nói · 1 email";
+  byId("course-label").textContent = lesson.mode ? "Gõ theo đề · " + lesson.label : "Tiếng Anh công sở  ·  Bài " + String(lesson.index + 1).padStart(2, "0") + " / " + sentenceLessons.length;
   byId("course-title").textContent = lesson.title;
   byId("course-progress").value = percent;
   byId("course-percent").textContent = percent + "%";
@@ -48,9 +50,10 @@ function renderCourse() {
   const times = attempts.filter(a => !a.conflictCopy).map(a => a.savedAt);
   const catalog = byId("lesson-catalog");
   catalog.replaceChildren();
-  for (const topic of sentenceLessons) {
+  for (const topic of [...savedLessons(), ...sentenceLessons]) {
     const state = lessonState(topic);
     times.push(...state.typed, ...(state.activity || []));
+    if (topic.mode && catalog.childElementCount >= 4) continue;
     const row = element("a");
     row.href = courseUrl(topic, state.next);
     row.append(icon(topic.icon), topic.title, element("strong", state.percent + "%"));

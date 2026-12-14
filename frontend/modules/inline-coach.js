@@ -121,7 +121,7 @@ export function attachHint(toggle, panel, mode, prompt) {
   return () => controller.abort();
 }
 
-export function attachReview(panel, { mode, prompt, writing = () => "", audio = () => null, initial = {}, onReviewed, onBusy, allowRetry = true }) {
+export function attachReview(panel, { mode, prompt, writing = () => "", audio = () => null, initial = {}, onReviewed, onBusy, allowRetry = true, trainingAssessment = false }) {
   initial ??= {};
   const speaking = mode === "speaking";
   const action = button(speaking ? "Nhận xét bài nói" : "Nhận xét bài viết");
@@ -209,7 +209,7 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
         answer = transcript.value = words.trim();
       }
       status.textContent = "Đang đối chiếu câu trả lời với yêu cầu của đề…";
-      const raw = await ask(engine, "review", { task: taskContext(mode, prompt), answer, mode, withPractice: true }, { signal });
+      const raw = await ask(engine, "review", { task: taskContext(mode, prompt), answer, mode, withPractice: true, ...(trainingAssessment ? { trainingAssessment } : {}) }, { signal });
       if (signal.aborted) return;
       const review = reviewResult(raw, answer);
       const { feedback, practice } = review;
