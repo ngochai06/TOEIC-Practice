@@ -1,3 +1,4 @@
+import { flowPanel } from "./voice-flow.js";
 import { ask, provider } from "./coach.js";
 import { element } from "./common.js";
 import { inboxRequirements } from "../data/inbox-requirements.js";
@@ -143,6 +144,7 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
   panel.replaceChildren(controls, element("small", speaking
     ? "Gia sư nhận xét ý và cách diễn đạt từ bản chép lời. Chỉ có bản chép lời thì không đo được phát âm, trọng âm, ngữ điệu hoặc khoảng ngắt. Khi dùng Groq, bản ghi được gửi để chép lời nếu ô này trống."
     : "Khi dùng Groq, nút này gửi đề và phần bạn đã viết để nhận góp ý.", "practice-note"), status);
+  const flow = speaking && flowPanel(panel);
   if (speaking) panel.append(transcriptBox);
   panel.append(output, structured);
   const practiceLink = element("a", "Ôn lỗi này ở Hôm nay", "text-button");
@@ -167,6 +169,7 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
   cancel.hidden = true;
   const text = () => (speaking ? transcript.value : writing()).trim();
   function refresh() {
+    if (speaking) flow(audio(), text());
     action.disabled = Boolean(request) || !(text() || speaking && audio());
     output.hidden = !output.textContent;
     structured.hidden = text() !== reviewedText;
@@ -207,6 +210,7 @@ export function attachReview(panel, { mode, prompt, writing = () => "", audio = 
         const words = await ask(engine, "transcribe", audio(), { signal });
         if (signal.aborted) return;
         answer = transcript.value = words.trim();
+        flow(audio(), answer);
       }
       status.textContent = "Đang đối chiếu câu trả lời với yêu cầu của đề…";
       const raw = await ask(engine, "review", { task: taskContext(mode, prompt), answer, mode, withPractice: true, ...(trainingAssessment ? { trainingAssessment } : {}) }, { signal });

@@ -2,6 +2,17 @@
 
 Phòng luyện Speaking & Writing có đồng hồ, ghi âm, lịch sử bài và gia sư hội thoại. Sổ luyện tập có flashcard, luyện nói từ vựng, dịch câu, điền cụm từ, chép chính tả, nhại theo, đề mini và lộ trình cá nhân. Đề và ví dụ do project biên soạn dựa trên cấu trúc và tình huống công việc của bài thi. [Cấu trúc TOEIC Speaking & Writing của ETS](https://www.ets.org/toeic/about/speaking-writing.html)
 
+## Listening & Reading
+
+[Thi thử 200 câu](http://127.0.0.1:4174/study.html#lr/exams) gồm 5 đề tự soạn theo cấu trúc 6/25/39/30/30/16/54 câu. Bộ v2 có 30 hình riêng, câu hỏi kèm bảng và hội thoại ba người. Phần Nghe tối đa 45 phút dùng giọng trình duyệt. Mặc định mỗi nhóm phát một lần và tự chuyển. Chọn chế độ luyện trước lúc bắt đầu nếu cần phát lại. Dữ liệu v1 giữ nguyên trong trình duyệt và không chấm theo khóa đáp án mới. Phần Đọc 75 phút khóa đáp án phần Nghe. Đồng hồ tính cả thời gian rời trang. Trình duyệt lưu lượt gần nhất của từng đề theo tài khoản. Khi nộp bài có thể xem kết quả từng Part, lời thoại và lọc câu sai, bỏ trống hoặc đánh dấu. Điểm là số câu đúng.
+
+Mở [Listening & Reading](http://127.0.0.1:4174/study.html#lr) từ Hôm nay hoặc Kho bài. 128 câu luyện tự soạn theo [bảy phần của ETS](https://www.ets.org/toeic/about/listening-reading.html), gồm 64 câu nghe và 64 câu đọc. Kết quả tính theo số câu đúng trong lượt luyện. Phần này không quy đổi ra điểm thi.
+
+- Chọn **Thử thách hôm nay** để làm 5 câu nghe và 5 câu đọc hoặc **Trộn 10 câu** để đổi đề. Luyện riêng Part 1–7 sẽ ưu tiên các nhóm chưa gặp. Dùng **Đua 60 giây** để thử tốc độ ở Part 5 và xem lại lời giải khi hết giờ.
+- Bài nghe tự phát bằng giọng tiếng Anh của trình duyệt. Dùng Ctrl hoặc nút phát để dừng và nghe lại. Chọn tốc độ từ 0,75 đến 1,15 lần. Khi thiết bị không phát được, mở lời thoại để tiếp tục.
+- Mỗi nhóm được chấm sau khi bạn chọn đủ đáp án. Câu sai và những câu có mở lời thoại trước lúc chấm sẽ vào mục ôn. Trả lời đúng mà không cần lời thoại để đưa câu ra khỏi mục này.
+- Tiến độ, kết quả và kỷ lục được lưu trên trình duyệt theo tài khoản. Có thể quay lại từng lượt đang học, trừ chế độ đua có đồng hồ. Thử thách hằng ngày đổi theo múi giờ của người học.
+
 ## Kho đề gõ câu
 
 Mở [Gõ câu](http://127.0.0.1:4174/study.html#typing) và lọc theo chủ đề hoặc dạng đề Email, Essay, Speaking. Khi chọn **Tạo bài với Groq**, máy chủ gửi đề gốc và số từ mục tiêu đến Groq. Chọn tối đa 6, 9 hoặc 12 từ. Mỗi nhóm gồm một từ, một cụm chứa từ đó trong đáp án mẫu và một câu vận dụng. Ứng dụng loại nhóm trùng hoặc không khớp, nên số lượt thực tế có thể ít hơn. Bài đã tạo và tiến độ lưu riêng trên trình duyệt theo tài khoản. Mở lại từ **Đã tạo** để học tiếp mà không gọi Groq lần nữa.
@@ -94,7 +105,7 @@ Cấu hình `GROQ_API_KEY` dưới dạng secret trên Railway. Có thể đặt
 
 ## Chấm phát âm và ngữ điệu
 
-- **Luyện nói từ vựng**, **Nhại theo** và **Phòng luyện Speaking** tự phân tích bản ghi khi dừng micro. Với đề mini Speaking, phản hồi hiện khi xem lại câu đã ghi âm. Trình duyệt vẽ đường cao độ, ước lượng xu hướng cuối đoạn và đếm khoảng ngắt. Phân tích này chạy trên thiết bị và không cần khóa API.
+- **Luyện nói từ vựng**, **Nhại theo** và **Phòng luyện Speaking** tự phân tích bản ghi khi dừng micro. Với đề mini Speaking, phản hồi hiện khi xem lại câu đã ghi âm. Trình duyệt đo đường cao độ, xu hướng cuối đoạn, thời lượng, tỉ lệ ngắt và khoảng ngắt dài nhất. Nhập hoặc hiệu chỉnh bản chép lời trong phần nhận xét để tìm từ đệm, cụm lặp và ước tính từ/phút từ đoạn nói dài ít nhất 3 giây. Có thể sử dụng các phép đo này mà không bấm gửi cho gia sư. Phân tích này chạy trên thiết bị và không cần khóa API.
 - Tạo tài nguyên **Speech** trong Azure Portal. Ở **Resource Management → Keys and Endpoint**, lấy **KEY 1** hoặc **KEY 2** cho `AZURE_SPEECH_KEY`, rồi lấy phần đầu của endpoint dạng `https://ten-tai-nguyen.cognitiveservices.azure.com` cho `AZURE_SPEECH_RESOURCE`. Nếu Azure chỉ hiện endpoint theo vùng, tạo tên miền riêng ở **Networking → Generate Custom Domain Name**. Lưu các biến trong `.env`, rồi chạy `docker compose up -d` hoặc khởi động lại `npm start`. Trên Worker, lưu khóa dưới dạng secret runtime. [Hướng dẫn endpoint Azure Speech](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-configure-azure-ad-auth)
 - Azure **Free F0** công bố 5 giờ âm thanh mỗi tháng cho nhận dạng thời gian thực. Giữ mặc định `AZURE_SPEECH_PROSODY=0` để chỉ yêu cầu chấm phát âm cơ bản, bao gồm từng từ và âm. Đặt `AZURE_SPEECH_PROSODY=1` nếu muốn yêu cầu thêm điểm ngữ điệu và trọng âm từ Azure. Microsoft tính điểm này như một phần bổ sung. [Bảng giá Speech](https://azure.microsoft.com/pricing/details/speech/) · [Các điểm chấm bổ sung](https://learn.microsoft.com/azure/ai-services/speech-service/pronunciation-assessment-tool#pricing)
 - Trong **Luyện nói từ vựng**, chọn đọc từ hoặc câu mẫu. Trong **Nghe và nhại**, chuyển sang **Nhại theo**. Trong phòng Speaking, chọn **Đọc thành tiếng**. Bật **Tự chấm phát âm qua Azure Speech** để gửi bản ghi và nội dung mẫu khi ghi xong. Kết quả gồm phát âm, độ trôi chảy, mức đọc đủ và phản hồi từng từ nếu dịch vụ có dữ liệu.

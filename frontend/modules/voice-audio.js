@@ -117,7 +117,10 @@ export function analyzeVoice(samples) {
   const after = tail.slice(split).filter(Number.isFinite);
   const change = before.length >= 4 && after.length >= 4 && lastActive - end <= 10
     ? percentile(after, 0.5) - percentile(before, 0.5) : null;
+  const duration = (lastActive - firstActive + 1) * frameTime;
+  const silent = pauses.reduce((total, seconds) => total + seconds, 0);
   return {
+    duration, silent, pauseRatio: silent / duration, longest: Math.max(0, ...pauses),
     contour: relativePitch.slice(firstActive, lastActive + 1),
     range: percentile(values, 0.9) - percentile(values, 0.1),
     ending: change === null ? null : change > 1.2 ? "rising" : change < -1.2 ? "falling" : "level",

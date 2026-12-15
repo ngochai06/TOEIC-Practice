@@ -1,5 +1,6 @@
 import { element } from "./common.js";
-import { analyzeVoice, decodeRecording, recordingWav } from "./voice-audio.js";
+import { measure } from "./voice-flow.js";
+import { recordingWav } from "./voice-audio.js";
 
 const cloudLimit = 30 * 16000;
 const endings = { rising: "Lên giọng", falling: "Xuống giọng", level: "Tương đối ngang" };
@@ -98,6 +99,17 @@ function renderVoice(container, voice, playback) {
     metrics([["Dao động cao độ", `${range} bán âm`], ["Cuối đoạn ghi", endings[voice.ending] ?? "Chưa đủ dữ liệu"], ["Khoảng ngắt từ 0,35 giây", String(voice.pauses.length)]]),
     pitchChart(voice.contour)
   );
+  const seconds = n => n.toFixed(1).replace(".", ",") + " s";
+  const proportion = Math.round(voice.pauseRatio * 100);
+  {
+    container.append(metrics([["Thời lượng nói¹", seconds(voice.duration)], ["Tỉ lệ ngắt", proportion + "%"], ["Ngắt dài nhất", seconds(voice.longest)]]));
+    const guide = element("p", "", "voice-tip");
+    guide.textContent = voice.longest >= 1.5 ? "Thử chia ý thành các cụm ngắn. Nghe lại khoảng ngắt dài nhất rồi nói lại cả cụm." :
+      voice.duration >= 4 && voice.range < 2 ? "Cao độ ít thay đổi. Thử nhấn từ khóa bằng cách nâng nhẹ giọng rồi hạ ở cuối câu kể." :
+      voice.duration > 12 && !voice.pauses.length ? "Thử ngắt nhẹ giữa hai ý để người nghe dễ theo dõi." :
+      "Nghe lại và kiểm tra xem bạn đã ngắt đúng ranh giới giữa các ý chưa.";
+    container.append(guide, element("small", "¹ Tính cả khoảng ngắt giữa lời nói, bỏ im lặng ở hai đầu. Ước lượng ngay trên máy, không chấm đúng sai."));
+  }
   if (playback && voice.pauseSegments.length) {
     const details = element("details", undefined, "translation-hint");
     details.append(element("summary", "Nghe lại khoảng ngắt ước tính"));
@@ -252,9 +264,8 @@ export function initPronunciation(root, playback) {
       local.hidden = false;
       localOutput.textContent = "Đang đo cao độ và khoảng ngắt…";
       try {
-        const samples = await decodeRecording(blob);
+        const { samples, voice } = await measure(blob);
         if (attempt !== take) return;
-        const voice = analyzeVoice(samples);
         take.samples = samples;
         renderVoice(localOutput, voice, playback);
         score(take);

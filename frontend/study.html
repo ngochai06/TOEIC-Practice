@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#5546df"><title>Sổ luyện tập · TOEIC Practice Room</title><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./study.css"><link rel="stylesheet" href="./comparison.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./sentence.css">
+<meta name="theme-color" content="#5546df"><title>Sổ luyện tập · TOEIC Practice Room</title><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./study.css"><link rel="stylesheet" href="./comparison.css"><link rel="stylesheet" href="./shell.css"><link rel="stylesheet" href="./sentence.css"><link rel="stylesheet" href="./lr.css"><link rel="stylesheet" href="./lr-exams.css">
   <script type="module" src="./modules/start.js"></script></head>
 <body><a href="#main-content" class="skip-link">Đến nội dung chính</a>
   <header class="topbar"><div class="topbar-inner">
-  <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Practice Room<span class="brand-subtitle">TOEIC SPEAKING &amp; WRITING</span></span></a>
+  <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Practice Room<span class="brand-subtitle">TOEIC · 4 KỸ NĂNG</span></span></a>
   <nav class="main-navigation" aria-label="Điều hướng chính"></nav>
     <span class="app-date"></span>
   <div class="account-navigation"><a class="button subtle" id="account-link" href="#account"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#user"/></svg>Tài khoản</a></div>
@@ -31,6 +31,7 @@
       </div>
       <div class="study-nav-group" data-label="Thực hành">
         <h2>Thực hành</h2>
+        <a href="#lr"><span class="nav-label">Listening &amp; Reading</span></a>
         <a href="#listen"><span class="nav-glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#headphones"/></svg></span><span class="nav-label">Nghe và nhại</span></a>
         <a href="#speak"><span class="nav-glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#mic"/></svg></span><span class="nav-label">Luyện nói từ</span></a>
         <a href="#translate"><span class="nav-glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#translate"/></svg></span><span class="nav-label">Luyện dịch câu</span></a>
@@ -46,6 +47,7 @@
     </nav>
     <label class="study-mobile-nav">Bài luyện<select id="study-mobile-select"></select></label>
     <div class="study-content">
+<section id="lr" aria-label="TOEIC Listening và Reading" hidden></section>
 <section id="typing" aria-label="Gõ câu theo chủ đề" hidden>
   <div id="typing-bank" hidden>
     <div class="bank-intro">
@@ -143,6 +145,7 @@
 </section>
 <section id="library" aria-labelledby="library-heading" hidden>
   <div class="intro"><h1 id="library-heading">Kho bài luyện</h1><p>Chọn kỹ năng hoặc dạng bài bạn muốn luyện riêng.</p></div>
+  <a class="course-link" href="#lr"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#headphones"/></svg><span><strong>Listening &amp; Reading</strong>Thi thử 200 câu, luyện từng Part và làm lại câu sai.</span><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg></a>
   <a class="course-link" href="#typing"><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#keyboard"/></svg><span><strong>Gõ câu theo chủ đề</strong>Học từ và cụm từ, rồi dùng lại trong Speaking và Writing.</span><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg></a>
   <div class="library-grid">
     <a class="library-item news-library" href="#news"><div><h2>Báo song ngữ</h2><p>Đọc và nghe bài báo Anh–Việt, lưu cụm từ và luyện nói theo chủ đề.</p></div></a>
@@ -575,6 +578,7 @@
   <article class="card panel">
     <h2 id="mini-heading">Đề mini và thi thử</h2>
     <div id="mini-setup">
+      <a class="button subtle" href="#lr/exams">Listening &amp; Reading · 5 đề 200 câu →</a>
       <label for="mini-set">Chọn đề</label><select id="mini-set"></select>
       <p class="practice-count" id="mini-duration" aria-live="polite"></p>
       <label id="mini-record-choice" class="mini-checkbox"><input type="checkbox" id="mini-record" checked> Ghi âm câu trả lời Speaking</label>

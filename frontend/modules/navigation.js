@@ -9,9 +9,10 @@ const groups = [
     ["notebook", "Sổ lỗi", "notebook"]
   ]],
   ["Luyện kỹ năng", [
+    ["lr", "Listening & Reading", "headphones"],
     ["speaking", "Speaking", "mic", "./practice.html?mode=speaking"],
     ["writing", "Writing", "pen", "./practice.html?mode=writing"],
-    ["listen", "Nghe và nhại", "headphones"],
+    ["listen", "Nghe và nhại", "speaker"],
     ["mini", "Thi thử TOEIC", "test"]
   ]],
   ["Cá nhân", [

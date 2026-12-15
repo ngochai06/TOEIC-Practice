@@ -1,3 +1,4 @@
+import { analyzeTranscript } from "../frontend/modules/voice-flow.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { handleApi } from "../backend/api.mjs";
@@ -101,4 +102,19 @@ test("invalid pronunciation requests stay local and missing prosody does not bec
     return Response.json({ RecognitionStatus: "Success", NBest: [{ AccuracyScore: 94 }] });
   });
   assert.deepEqual((await short.json()).scores, { accuracy: 94, prosody: null, fluency: null, completeness: null });
+});
+
+test("flow uses the spoken interval and supplied transcript rather than a model answer", () => {
+  const audio = new Float32Array(8 * rate);
+  audio.set(tone(2, 170), rate);
+  audio.set(tone(2, 200), 4 * rate);
+  const result = analyzeVoice(audio);
+  assert.ok(Math.abs(result.duration - 5) < .1);
+  assert.ok(Math.abs(result.pauseRatio - .2) < .03);
+  assert.ok(Math.abs(result.longest - 1) < .1);
+  assert.deepEqual(analyzeTranscript("Um, I think I think we'll leave. Well...", 4), {
+    words: 8, wpm: 120, fillers: ["um", "well"], repeats: ["i think"]
+  });
+  assert.equal(analyzeTranscript("", 30).wpm, null);
+  assert.equal(analyzeTranscript("yes", 1).wpm, null);
 });

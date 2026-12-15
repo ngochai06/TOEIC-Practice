@@ -1,0 +1,63 @@
+.exam-intro,.exam-ready {padding:clamp(1.15rem,3vw,1.85rem)}
+.exam-intro {display:grid;gap:.45rem;border-radius:1.3rem;margin-bottom:var(--gap);background:linear-gradient(115deg,#363397,#6552e9);color:white}
+#lr .exam-intro h2 {font-size:clamp(1.4rem,3vw,1.9rem);color:white}
+#lr .exam-intro :is(p,.lr-kicker) {color:#f1f0ff}
+.exam-ready {max-width:48rem;margin:auto}
+.exam-ready ul {line-height:1.6;padding-left:1.25rem;margin-block:1.2rem 1.6rem}
+.exam-ready li+li {margin-top:.7rem}
+.exam-list {margin-top:var(--gap);overflow:hidden}
+.exam-row {display:flex;align-items:center;gap:1rem;width:100%;padding:1.05rem 1.4rem;border:none;background:transparent;text-align:left;color:var(--ink)}
+.exam-row+.exam-row {border-top:1px solid var(--line)}
+.exam-row:hover {background:#f8f9ff}
+.exam-row>:last-child {margin-left:auto;flex:none}
+.exam-row small {display:block;color:var(--muted);margin-top:.17rem}
+.exam-id {display:grid;place-items:center;flex:none;border-radius:.9rem;width:2.85rem;height:2.85rem;background:var(--accent-soft);color:var(--accent-dark)}
+.exam-row:nth-child(even) .exam-id {background:#dcf8ed;color:#116451}
+button.lr-back,.exam-flag {background:none;border:none;padding:0}
+.exam-bar {position:sticky;top:.4rem;z-index:4;display:flex;align-items:center;gap:1rem;padding:.6rem 1.2rem;flex-wrap:wrap;font-size:1rem}
+.exam-bar span {color:var(--muted);margin-right:auto}
+.exam-clock {color:var(--accent-dark);font-size:1.55rem;font-variant-numeric:tabular-nums}
+.exam-clock.urgent {color:#b42b21}
+.exam-nav {margin:.65rem 0 var(--gap);padding:0 1.2rem}
+.exam-nav summary {padding:.72rem 0;font-size:1rem;font-weight:650;color:var(--accent-dark)}
+.exam-nav+.lr-session .lr-source {top:5.7rem;max-height:calc(100dvh - 6.6rem)}
+.exam-nav+.lr-session .lr-question {scroll-margin-top:6rem}
+.exam-filters,.exam-grid {display:flex;gap:.45rem;flex-wrap:wrap;padding-bottom:1rem}
+.exam-cell,.exam-chip {background:white;border:1px solid #d7daeb;border-radius:.65rem;min-height:2.65rem;color:var(--navy);font-weight:650;font-size:.94rem}
+.exam-chip {padding-inline:.8rem}
+.exam-cell {position:relative;width:2.85rem;padding:0}
+.exam-cell.answered,.exam-chip[aria-pressed=true] {background:var(--accent);color:white;border-color:var(--accent)}
+.exam-cell.right {background:#dbf8ef;color:#0a6148}
+.exam-cell.wrong {background:#ffe9e9;color:#9a3029}
+.exam-cell[aria-current],.exam-cell:hover {outline:2px solid var(--navy);outline-offset:1px}
+.exam-cell.marked:after {content:"";position:absolute;background:#ffbd38;border-radius:50%;width:.7rem;height:.7rem;top:-.22rem;right:-.14rem;border:1px solid #945317}
+.exam-nav+.lr-session legend small {display:flex;align-items:center;justify-content:space-between}
+.exam-flag {font-size:.94rem;min-height:2.6rem;color:var(--accent-dark);padding-inline:.45rem;border-radius:.6rem}
+.exam-flag[aria-pressed=true] {background:#fff2cb;color:#7d4503}
+@media(max-width:850px) {
+  .exam-nav+.lr-session .lr-source {max-height:none;position:static}
+}
+@media(max-width:610px) {
+  .exam-bar {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.15rem .4rem;top:0;padding:.6rem .7rem;font-size:.84rem}
+  .exam-bar span {grid-area:2/1}
+  .exam-clock {grid-area:1/2/3/3;font-size:1.22rem}
+  #lr .exam-finish {grid-area:1/3/3/4;font-size:.85rem;padding-inline:.55rem}
+  .exam-row {padding:.9rem .7rem;gap:.6rem}
+  .exam-id {width:2.2rem;height:2.35rem;font-size:.95rem}
+  #lr .exam-row .button,#lr .lr-heading .lr-controls .button {font-size:.9rem;padding-inline:.7rem}
+  .exam-row small {font-size:.85rem}
+  .exam-nav {padding-inline:.85rem}
+  .exam-cell {width:2.65rem}
+}
+
+.exam-graphic {width:100%;margin-top:1rem;border-collapse:collapse;text-align:left;font-size:1rem}
+.exam-graphic :is(th,td) {padding:.52rem;border-bottom:1px solid var(--line)}
+.exam-graphic th {background:var(--accent-soft);color:var(--accent-dark)}
+.exam-mode {display:flex;align-items:center;gap:.8rem;min-height:3.4rem;background:var(--accent-soft);color:var(--accent-dark);border-radius:.8rem;padding:.8rem 1rem;margin-bottom:1rem;cursor:pointer}
+.exam-mode input {width:1.2rem;height:1.2rem;flex:none;accent-color:var(--accent)}
+.exam-skills {margin-top:1rem;max-width:none}
+.exam-skills p {padding:.5rem 0;color:var(--muted)}
+.exam-cue {font-size:.95rem;color:var(--accent-dark)}
+.exam-grid .exam-cell:disabled {opacity:1;cursor:default}
+
+.exam-graphic progress {display:block;accent-color:var(--accent);width:100%;height:.6rem;margin-top:.25rem}

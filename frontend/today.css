@@ -169,3 +169,10 @@
   .lesson-meta {font-size:.67rem}
   .quick-links a {flex-direction:column}
 }
+
+#lr-today {display:flex;align-items:center;gap:.9rem;padding:.82rem 1.2rem;margin-top:.5rem;border-radius:1.05rem;text-decoration:none;border:1px solid #d4d8ff;background:linear-gradient(110deg,#eeebff,#e3f6ff)}
+#lr-today:hover {border-color:var(--accent)}
+#lr-today .icon {color:var(--accent);width:1.55rem;height:1.55rem}
+#lr-today span {display:flex;align-items:center;flex-wrap:wrap;gap:.12rem 1rem}
+#lr-today small {color:var(--muted);font-size:.95rem}
+#lr-today .icon:last-child {margin-left:auto}

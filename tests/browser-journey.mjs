@@ -184,6 +184,11 @@ try {
   await new Promise(resolve => setTimeout(resolve, 650));
   await click("#main-action");
   await visible("#recording-preview");
+  await click("#answer-review .translation-hint summary");
+  await fill("#answer-review textarea", "Well, I think I think um we are ready.");
+  await checkText("#answer-review .voice-flow", "i think");
+  assert.deepEqual(await page.locator("#answer-review .flow-grid strong").allTextContents(), ["9", "—", "2", "1"]);
+  await fill("#answer-review textarea", "");
   await page.getByRole("button", { name: "Nhận xét bài nói", exact: true }).click();
   await checkText("#answer-review", "Fixture: your opening sentence");
   await page.getByRole("button", { name: "Thử lại sau góp ý" }).click();
@@ -421,6 +426,10 @@ try {
   const { checkTypingBank } = await import("./typing-bank.mjs");
   await checkTypingBank(course, url);
   await courseDevice.close();
+  const { checkLR } = await import("./lr-browser.mjs");
+  await checkLR(browser, url);
+  const { checkExams } = await import("./lr-exams-browser.mjs");
+  await checkExams(browser, url);
   console.log("PASS typing, recall, microphone playback, email drafts, review, streak, history and denied microphone");
   assert.deepEqual(errors, []);
   console.log("PASS mobile routes, logout, guest isolation, login and Writing sync in a fresh browser context");

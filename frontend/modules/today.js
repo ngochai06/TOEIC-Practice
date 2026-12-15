@@ -4,7 +4,7 @@ import { calendarStats, courseUrl, lessonState, resumeLesson } from "./sentence-
 import { icon } from "./navigation.js";
 import { prompts } from "../prompts.js";
 import { readAttempts, saveAttempt } from "../storage.js";
-import { byId, element, storageKey } from "./common.js";
+import { byId, element, storageKey, read } from "./common.js";
 import { completedDailyTerms, dailyVocabulary } from "./daily-vocabulary.js";
 import { learning, learningRequest, refreshPlan } from "./learning-client.js";
 import { weeklyReview } from "./weekly-review.js";
@@ -59,6 +59,10 @@ function renderCourse() {
     row.append(icon(topic.icon), topic.title, element("strong", state.percent + "%"));
     catalog.append(row);
   }
+  times.push(...read("lr-activity", []));
+  const lr = read("lr-stats", {});
+  const pending = Object.values(lr).filter(q => !q.correct || q.aided).length;
+  byId("lr-today-note").textContent = pending ? pending + " câu cần ôn · Luyện Part 1–7" : "Thử thách 10 câu · Luyện Part 1–7";
   const { streak, days, active } = calendarStats(times, learning.profile?.zone);
   byId("streak").textContent = streak;
   const week = byId("activity-days");
@@ -74,7 +78,7 @@ function renderCourse() {
     week.append(cell);
   }
   const count = days.filter(day => active.has(day)).length;
-  byId("activity-text").textContent = count ? "Đã luyện gõ, nói hoặc viết trong " + count + "/7 ngày." : "Gõ đúng một từ để bắt đầu chuỗi ngày học.";
+  byId("activity-text").textContent = count ? "Đã luyện tập trong " + count + "/7 ngày." : "Làm một bài để bắt đầu chuỗi ngày học.";
 }
 
 function render() {
